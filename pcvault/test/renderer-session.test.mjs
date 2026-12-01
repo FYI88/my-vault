@@ -288,7 +288,9 @@ for (const seed of [false, true]) {
     await h.run();
     assert.equal(h.state.unlocked, false);
     assert.equal(h.btn.disabled, false);
-    assert.match(h.element(seed ? 'seedRecoveryErr' : 'unlockErr').textContent, /wrong|don't unlock/);
+    const message = h.element(seed ? 'seedRecoveryErr' : 'unlockErr').textContent;
+    if (seed) assert.match(message, /don't unlock/);
+    else assert.equal(message, 'Incorrect passphrase. Please try again.');
     assert.equal(h.element('unlockStatus').textContent, '');
     await h.run();
     assert.equal(h.stages.length, 2);
