@@ -1,0 +1,30 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner
+actor "Display / GPU" as display <<system>>
+actor "Desktop Shell" as shell <<system>>
+actor "File System" as fs <<system>>
+actor "File Dialog" as dialog <<system>>
+rectangle "My Vault" {
+  usecase "Change theme or font" as theme
+  usecase "Change background" as background
+  usecase "Change motion" as motion
+  usecase "Toggle screenshot shield" as shield
+  usecase "Show keyboard shortcuts" as shortcuts
+  usecase "Control window" as window
+}
+owner -- theme
+owner -- background
+owner -- motion
+owner -- shield
+owner -- shortcuts
+owner -- window
+theme -- display
+background -- display
+motion -- display
+shield -- shell
+window -- shell
+background -- dialog
+background -- fs
+@enduml

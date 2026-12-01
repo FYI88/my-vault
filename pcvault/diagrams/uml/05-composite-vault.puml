@@ -1,0 +1,44 @@
+@startuml
+!pragma layout smetana
+title Vault — composite structure (CLS-01 / CMP-01)
+
+component "Vault" as vault {
+  portin "vaultPath" as pPath
+  portout "save" as pSave
+  portout "unlock" as pUnlock
+  portout "integrity" as pIntegrity
+
+  component "manifestPart : VaultManifest [1]" as manifest
+  component "recordPart : VaultRecord [0..*]" as records
+  component "sessionPart : VaultSession [0..1]" as session
+  component "cryptoPart : CryptoPort [1]" as crypto
+  component "storePart : StorePort [1]" as store
+
+  pPath --> manifest : path
+  manifest --> records : items
+  manifest --> crypto : wrap / seedWrap
+  records --> crypto : itemKey
+  crypto --> store : manifest change
+  records --> store : ciphertext
+  session --> records : transient caches
+  crypto --> pUnlock : unlockWithPass
+  crypto --> pIntegrity : tamperSample
+  store --> pSave : save
+}
+
+note right of vault
+  Collaboration:
+  unlock(pass) → cryptoPart.unlockWithPass(manifest, pass)
+               → cryptoPart.tamperSample(manifest, dek, items)
+               → storePart.saveManifest(manifest)
+  save()       → storePart.save(manifest, records)
+  lock()       → sessionPart.wipe(); dek = null
+end note
+
+note bottom of vault
+  sessionPart is 0..1 because a locked vault has no runtime session.
+  manifestPart and recordPart have different save paths:
+  header-only fallback versus indexed/full save.
+end note
+
+@enduml

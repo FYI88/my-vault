@@ -1,0 +1,34 @@
+{
+  "title": "My Vault — Appearance and UX",
+  "system": "My Vault",
+  "actors": [
+    {"id": "owner", "name": "Vault Owner"},
+    {"id": "display", "name": "Display / GPU", "kind": "system", "side": "right"},
+    {"id": "shell", "name": "Desktop Shell", "kind": "system", "side": "right"},
+    {"id": "fs", "name": "File System", "kind": "system", "side": "right"},
+    {"id": "dialog", "name": "File Dialog", "kind": "system", "side": "right"}
+  ],
+  "use_cases": [
+    {"id": "theme", "name": "Change theme or font"},
+    {"id": "background", "name": "Change background"},
+    {"id": "motion", "name": "Change motion"},
+    {"id": "shield", "name": "Toggle screenshot shield"},
+    {"id": "shortcuts", "name": "Show keyboard shortcuts"},
+    {"id": "window", "name": "Control window"}
+  ],
+  "relations": [
+    {"from": "owner", "to": "theme"},
+    {"from": "owner", "to": "background"},
+    {"from": "owner", "to": "motion"},
+    {"from": "owner", "to": "shield"},
+    {"from": "owner", "to": "shortcuts"},
+    {"from": "owner", "to": "window"},
+    {"from": "display", "to": "theme"},
+    {"from": "display", "to": "background"},
+    {"from": "display", "to": "motion"},
+    {"from": "shell", "to": "shield"},
+    {"from": "shell", "to": "window"},
+    {"from": "dialog", "to": "background"},
+    {"from": "fs", "to": "background"}
+  ]
+}

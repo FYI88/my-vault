@@ -1,0 +1,183 @@
+@startuml
+!pragma layout smetana
+skinparam objectFontSize 11
+title My Vault — object snapshot A: unlocked vault (OBJ-01…OBJ-18)
+
+object "OBJ-01 : Vault" as o01 {
+  path = "C:/Users/Ana/Documents/myvault.cvault"
+  unlocked = true
+  loading = false
+  storeToken = "8f14e45f-…"
+  sessionId = 12
+  byteLength = 184320512
+}
+
+object "OBJ-02 : VaultManifest" as o02 {
+  v = 1
+  createdAt = 1763000000000
+  iters = 600000
+  vaultId = "a1b2c3d4e5f60718"
+  tamperIdx = 7
+}
+
+object "OBJ-03 : VaultPreferences" as o03 {
+  galleryStyle = "phantom-v2"
+  pgCols = 6
+  pgRows = 0
+  pgScale = 1.1
+}
+
+object "OBJ-04 : PassphraseWrap" as o04 {
+  salt = "[16 bytes]"
+  iv = "[12 bytes]"
+  data = "[48 bytes]"
+}
+
+object "OBJ-05 : SeedWrap" as o05 {
+  salt = "[16 bytes]"
+  iv = "[12 bytes]"
+  data = "[48 bytes]"
+}
+
+object "OBJ-06 : VaultSession" as o06 <<session>> {
+  idleTimer = "5 min"
+  urls = "{}"
+  thumbCache = "{}"
+  nameCache = "{p9f…: sunset.jpg}"
+  journalCache = "{2026: OBJ-12}"
+  secretsCache = "{}"
+  lifeCache = "OBJ-18"
+}
+
+object "OBJ-07 : PhotoRecord" as o07 {
+  id = "p9f3a1c2d4e5f607"
+  kind = photo
+  mime = "image/jpeg"
+  size = 2411233
+  createdAt = 1763100000000
+  photoLen = 2411249
+  photo = "[ciphertext]"
+  year = "absent"
+}
+
+object "OBJ-08 : VideoRecord" as o08 {
+  id = "v1a2b3c4d5e6f708"
+  kind = video
+  mime = "video/mp4"
+  size = 48003112
+  photoLen = 48003128
+}
+
+object "OBJ-09 : JournalRecord" as o09 {
+  id = "j0a1b2c3d4e5f609"
+  kind = journal
+  mime = "application/x-vault-journal"
+  year = 2026
+  size = 1842
+}
+
+object "OBJ-10 : SecretRecord" as o10 {
+  id = "d7e8f9a0b1c2d3e4"
+  kind = secret
+  mime = "application/x-vault-secret"
+  size = 214
+}
+
+object "OBJ-11 : LifeRecord" as o11 {
+  id = "l5f6a7b8c9d0e1f2"
+  kind = life
+  mime = "application/x-vault-life"
+  size = 43
+  name = "__life__"
+}
+
+object "OBJ-12 : JournalYear" as o12 <<transient>> {
+  v = 1
+  year = 2026
+  days = "{2026-11-26: OBJ-13, 2026-11-25: OBJ-14}"
+}
+
+object "OBJ-13 : JournalDay" as o13 <<transient>> {
+  text = "walked by the river"
+  mood = "quiet"
+  updatedAt = 1764115200000
+}
+
+object "OBJ-14 : JournalDay" as o14 <<transient>> {
+  text = "shipped the vault model"
+  mood = "blooming"
+  updatedAt = 1764028800000
+}
+
+object "OBJ-15 : SecretPayload" as o15 <<transient>> {
+  label = "GitHub"
+  category = "login"
+  username = "ana"
+  secret = "[plaintext]"
+  url = "https://github.com"
+  notes = ""
+  updatedAt = 1764050000000
+}
+
+object "OBJ-16 : LifePayload" as o16 <<transient>> {
+  dob = "1994-03-17"
+  expectancy = 90
+}
+
+object "OBJ-17 : ViewerState" as o17 {
+  open = true
+  itemId = "p9f3a1c2d4e5f607"
+  zoom = 1.0
+  chromeHidden = false
+  objectUrl = "blob:app://…"
+}
+
+object "OBJ-18 : GalleryController" as o18 {
+  kind = "phantom-v2"
+  mounted = true
+  itemCount = 42
+  progress = "18/42"
+}
+
+o01 *-- o02
+o02 *-- o04
+o02 *-- o05
+o02 *-- o03
+o01 *-- o07
+o01 *-- o08
+o01 *-- o09
+o01 *-- o10
+o01 *-- o11
+o09 o-- o12 : «transient»
+o12 *-- o13
+o12 *-- o14
+o10 o-- o15 : «transient»
+o11 o-- o16 : «transient»
+o01 *-- o06
+o06 *-- o17
+o06 *-- o18
+o06 ..> o13 : «transient cache»
+o06 ..> o15 : «transient cache»
+o06 ..> o16 : «transient cache»
+
+note right of o01
+  Snapshot B — locked vault:
+  dek = null; caches empty; viewer, gallery,
+  JournalYear, SecretPayload and LifePayload
+  destroyed or evicted.
+  Manifest, ciphertext records and the store
+  token remain; the token grants no plaintext.
+end note
+
+note bottom of o06
+  «session» object: transient border.
+  Plaintext caches are dashed links and are
+  wiped on lock().
+end note
+
+note bottom of o07
+  photo is a large byte array, distinct
+  from the JSON metadata.
+end note
+
+@enduml

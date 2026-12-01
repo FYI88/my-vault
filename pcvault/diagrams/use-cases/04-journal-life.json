@@ -1,0 +1,40 @@
+{
+  "title": "My Vault — Journal and Life",
+  "system": "My Vault",
+  "actors": [
+    {"id": "owner", "name": "Vault Owner"},
+    {"id": "fs", "name": "File System", "kind": "system", "side": "right"},
+    {"id": "dialog", "name": "File Dialog", "kind": "system", "side": "right"},
+    {"id": "crypto", "name": "WebCrypto", "kind": "system", "side": "right"}
+  ],
+  "use_cases": [
+    {"id": "browse-year", "name": "Browse journal year"},
+    {"id": "open-day", "name": "Open journal day"},
+    {"id": "save-entry", "name": "Save journal entry"},
+    {"id": "set-mood", "name": "Set mood"},
+    {"id": "search", "name": "Search journal"},
+    {"id": "streak", "name": "View streak"},
+    {"id": "progress", "name": "View year progress"},
+    {"id": "life-weeks", "name": "View life in weeks"},
+    {"id": "set-life", "name": "Set life data"},
+    {"id": "clear-life", "name": "Clear life data"},
+    {"id": "export-year", "name": "Export journal year"}
+  ],
+  "relations": [
+    {"from": "owner", "to": "browse-year"},
+    {"from": "owner", "to": "open-day"},
+    {"from": "owner", "to": "save-entry"},
+    {"from": "owner", "to": "set-mood"},
+    {"from": "owner", "to": "search"},
+    {"from": "owner", "to": "streak"},
+    {"from": "owner", "to": "progress"},
+    {"from": "owner", "to": "life-weeks"},
+    {"from": "owner", "to": "set-life"},
+    {"from": "owner", "to": "clear-life"},
+    {"from": "owner", "to": "export-year"},
+    {"from": "dialog", "to": "export-year"},
+    {"from": "fs", "to": "export-year"},
+    {"from": "crypto", "to": "save-entry"},
+    {"from": "crypto", "to": "set-life"}
+  ]
+}

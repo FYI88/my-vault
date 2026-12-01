@@ -1,0 +1,87 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam componentStyle uml2
+title My Vault — component architecture (CMP-01…CMP-20)
+
+package "Renderer — untrusted" as renderer {
+  [Renderer UI\nCMP-01] as ui
+  [Crypto Core\nCMP-02] as crypto
+  [Container Codec\nCMP-03] as codec
+  [Journal Domain\nCMP-04] as journal
+  [Record Access\nCMP-05] as records
+  [Persistence Client\nCMP-06] as persist
+  [Integrity Subsystem\nCMP-07] as integrity
+  [Thumbnail Service\nCMP-08] as thumbs
+  [Gallery Pack\nCMP-09] as gallery
+  [Background Pack\nCMP-10] as bgpack
+  [PDF.js Vendor\nCMP-11] as pdf
+}
+package "Electron shell — trusted" as eshell {
+  [Electron Shell\nCMP-12] as electron
+  [Indexed Store\nCMP-14] as indexed
+  [Header Writer\nCMP-15] as header
+}
+package "Tauri shell — trusted" as tshell {
+  [Tauri Shell\nCMP-13] as tauri
+}
+[OS Services\nCMP-17] as os <<external>>
+[Dev Server\nCMP-16] as dev <<dev tool>>
+artifact "myvault.cvault\nCMP-18" as vaultfile
+artifact "settings.json\nCMP-19" as settings
+artifact "background/bg.*\nCMP-20" as bgfile
+
+ui --> crypto : «CryptoPort»
+ui --> codec : «CodecPort»
+ui --> journal : «JournalPort»
+ui --> records : «RecordPort»
+ui --> persist : «StorePort»
+ui --> integrity : «IntegrityPort»
+ui --> thumbs : «ThumbnailPort»
+ui --> gallery : «GalleryPort»
+ui --> bgpack : «ScenePort»
+ui --> pdf : «PdfPort»
+
+renderer ..> eshell : «IPC»\nVaultAPI — 31 channels
+renderer ..> tshell : «IPC»\nVaultAPI subset — 13 commands
+
+integrity --> records
+integrity --> crypto
+thumbs --> crypto
+thumbs --> records
+gallery --> thumbs
+bgpack --> ui : mount
+
+electron --> indexed : uses
+electron --> header : uses
+electron --> os : «OS API»
+tauri --> os : «OS API»
+electron --> vaultfile : fs
+electron --> settings : fs
+electron --> bgfile : fs
+
+dev ..> ui : HTTP localhost\n(optional)
+
+note right of renderer
+  Renderer is untrusted. Every renderer-to-shell
+  call crosses VaultAPI; no direct renderer-to-disk
+  edge exists.
+end note
+
+note bottom of eshell
+  CMP-14 and CMP-15 are Electron-only.
+  Tauri has no indexed store, chunk reads,
+  header-only manifest save or clipboard expiry.
+end note
+
+note right of os
+  Provides DialogPort, ClipboardPort
+  and DisplayPort to the shells.
+end note
+
+note bottom of dev
+  Optional development tool.
+  Serves src/ on localhost only; no vault access.
+end note
+
+@enduml

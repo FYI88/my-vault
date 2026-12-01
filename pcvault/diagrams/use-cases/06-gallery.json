@@ -1,0 +1,26 @@
+{
+  "title": "My Vault — Gallery",
+  "system": "My Vault",
+  "actors": [
+    {"id": "owner", "name": "Vault Owner"},
+    {"id": "display", "name": "Display / GPU", "kind": "system", "side": "right"}
+  ],
+  "use_cases": [
+    {"id": "toggle", "name": "Toggle gallery"},
+    {"id": "style", "name": "Choose gallery style"},
+    {"id": "grid", "name": "Adjust gallery grid"},
+    {"id": "open-item", "name": "Open item from gallery"}
+  ],
+  "relations": [
+    {"from": "owner", "to": "toggle"},
+    {"from": "owner", "to": "style"},
+    {"from": "owner", "to": "grid"},
+    {"from": "owner", "to": "open-item"},
+    {"from": "display", "to": "toggle"},
+    {"from": "display", "to": "style"},
+    {"from": "display", "to": "grid"},
+    {"from": "style", "to": "toggle", "type": "extend"},
+    {"from": "grid", "to": "toggle", "type": "extend"},
+    {"from": "open-item", "to": "toggle", "type": "extend"}
+  ]
+}

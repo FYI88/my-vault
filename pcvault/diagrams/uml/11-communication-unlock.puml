@@ -1,0 +1,43 @@
+@startuml
+!pragma layout smetana
+skinparam objectFontSize 11
+title COM-01 Unlock collaboration
+
+object "OWNER : Vault Owner" as owner
+object "UI : AppController" as ui
+object "AUTH : AuthController" as auth
+object "CRYPTO : CryptoCore" as crypto
+object "INT : IntegrityClient" as int
+object "STORE : IndexedStore" as store
+object "SHELL : Electron main" as shell <<shell>>
+object "FS : File System" as fs
+
+owner -- ui : "1: submitPassphrase(pass) ->"
+ui -- auth : "2: handleUnlock(pass) ->"
+auth -- crypto : "3: unlockWithPass(manifest, pass) ->\n3.1: rawDek <-\n3.2: vaultImportAESKey(rawDek) ->\n3.3: vaultWipeRaw(rawDek) ->"
+auth -- int : "4: checkIndexedIntegrity(...) ->"
+int -- store : "4.1: readRecordChunk(...) ->"
+store -- shell : "4.1.1: readRecordChunk ->\n5.1: saveIndexed(token, manifest, records) ->"
+shell -- fs : "4.1.1.1: read ->\n5.1.1: temp + rename ->"
+int -- crypto : "4.2: tamperSample ->"
+int -- auth : "4.3: {tampered, tamperIdx} <-"
+auth -- store : "5: saveManifest() ->"
+auth -- ui : "6: enterWithDek(dek) ->"
+
+note right of int
+  Samples up to 3 records.
+  60 s timeout; worker terminates
+  after one record.
+end note
+
+note bottom of shell
+  Trust boundary: renderer side is untrusted.
+  All disk access passes through the shell.
+end note
+
+note bottom of owner
+  Actor on the left; file system on the right.
+  Numbers are nested call order.
+end note
+
+@enduml
