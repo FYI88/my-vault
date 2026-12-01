@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 645 1040" width="645" height="1040" font-family="'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="13">
+<title>My Vault — Journal and Life</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="322.7" y="44" text-anchor="middle" font-size="18" font-weight="bold" fill="#1f2937">My Vault — Journal and Life</text>
+<rect x="169.4" y="68.0" width="279.7" height="942.0" fill="#ffffff" stroke="#374151" stroke-width="1.8"/>
+<text x="309.3" y="93.0" text-anchor="middle" font-size="15" font-weight="bold" fill="#1f2937">My Vault</text>
+<path d="M88.7 543.0 C155.1 543.0 143.0 169.0 209.4 169.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 C163.8 543.0 150.1 247.0 225.2 247.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 C159.9 543.0 147.0 793.0 218.2 793.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 C175.9 543.0 160.1 325.0 247.3 325.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 L273.2 426.5" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 L259.0 497.4" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 L212.2 559.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 L246.9 616.7" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 C174.7 543.0 159.0 871.0 245.0 871.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 C170.2 543.0 155.4 715.0 236.8 715.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M88.7 543.0 C158.0 543.0 145.4 949.0 214.7 949.0" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M513.9 963.5 L402.0 954.3" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M509.1 898.5 L386.8 933.5" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M513.8 832.0 L390.1 805.5" fill="none" stroke="#374151" stroke-width="1.5"/>
+<path d="M513.8 832.0 L369.6 861.7" fill="none" stroke="#374151" stroke-width="1.5"/>
+<ellipse cx="309.3" cy="169.0" rx="99.8" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="173.5" text-anchor="middle" fill="#1f2937">Browse journal year</text>
+<ellipse cx="309.3" cy="247.0" rx="84.1" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="251.5" text-anchor="middle" fill="#1f2937">Open journal day</text>
+<ellipse cx="309.3" cy="793.0" rx="91.1" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="797.5" text-anchor="middle" fill="#1f2937">Save journal entry</text>
+<ellipse cx="309.3" cy="325.0" rx="62.0" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="329.5" text-anchor="middle" fill="#1f2937">Set mood</text>
+<ellipse cx="309.3" cy="403.0" rx="73.3" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="407.5" text-anchor="middle" fill="#1f2937">Search journal</text>
+<ellipse cx="309.3" cy="481.0" rx="63.3" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="485.5" text-anchor="middle" fill="#1f2937">View streak</text>
+<ellipse cx="309.3" cy="559.0" rx="97.1" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="563.5" text-anchor="middle" fill="#1f2937">View year progress</text>
+<ellipse cx="309.3" cy="637.0" rx="94.6" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="641.5" text-anchor="middle" fill="#1f2937">View life in weeks</text>
+<ellipse cx="309.3" cy="871.0" rx="64.3" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="875.5" text-anchor="middle" fill="#1f2937">Set life data</text>
+<ellipse cx="309.3" cy="715.0" rx="72.4" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="719.5" text-anchor="middle" fill="#1f2937">Clear life data</text>
+<ellipse cx="309.3" cy="949.0" rx="94.6" ry="27.0" fill="#eef2ff" stroke="#4338ca" stroke-width="1.6"/>
+<text x="309.3" y="953.5" text-anchor="middle" fill="#1f2937">Export journal year</text>
+<circle cx="69.7" cy="524.0" r="9" fill="#fff" stroke="#374151" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M69.7 533.0 V561.0 M52.7 543.0 H86.7 M69.7 561.0 L55.7 583.0 M69.7 561.0 L83.7 583.0" fill="none" stroke="#374151" stroke-width="1.8" stroke-linecap="round"/>
+<text x="69.7" y="600.0" text-anchor="middle" font-weight="bold" fill="#1f2937">Vault Owner</text>
+<rect x="509.1" y="874.0" width="106.4" height="49.0" fill="#f8fafc" stroke="#374151" stroke-width="1.6"/>
+<text x="562.3" y="889.0" text-anchor="middle" font-size="10.5" font-style="italic" fill="#1f2937">«system»</text>
+<text x="562.3" y="905.0" text-anchor="middle" font-weight="bold" fill="#1f2937">File System</text>
+<rect x="513.9" y="939.0" width="96.9" height="49.0" fill="#f8fafc" stroke="#374151" stroke-width="1.6"/>
+<text x="562.3" y="954.0" text-anchor="middle" font-size="10.5" font-style="italic" fill="#1f2937">«system»</text>
+<text x="562.3" y="970.0" text-anchor="middle" font-weight="bold" fill="#1f2937">File Dialog</text>
+<rect x="513.8" y="807.5" width="97.0" height="49.0" fill="#f8fafc" stroke="#374151" stroke-width="1.6"/>
+<text x="562.3" y="822.5" text-anchor="middle" font-size="10.5" font-style="italic" fill="#1f2937">«system»</text>
+<text x="562.3" y="838.5" text-anchor="middle" font-weight="bold" fill="#1f2937">WebCrypto</text>
+</svg>

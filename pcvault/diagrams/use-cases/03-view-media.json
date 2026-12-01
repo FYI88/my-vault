@@ -1,0 +1,31 @@
+{
+  "title": "My Vault — View Media",
+  "system": "My Vault",
+  "actors": [
+    {"id": "owner", "name": "Vault Owner"},
+    {"id": "display", "name": "Display / GPU", "kind": "system", "side": "right"},
+    {"id": "shell", "name": "Desktop Shell", "kind": "system", "side": "right"},
+    {"id": "crypto", "name": "WebCrypto", "kind": "system", "side": "right"}
+  ],
+  "use_cases": [
+    {"id": "open", "name": "Open media viewer"},
+    {"id": "navigate", "name": "Navigate viewer"},
+    {"id": "zoom", "name": "Zoom and pan photo"},
+    {"id": "fullscreen", "name": "Toggle fullscreen"},
+    {"id": "play", "name": "Play or pause video"},
+    {"id": "render-pdf", "name": "Render PDF"},
+    {"id": "view-text", "name": "View text document"}
+  ],
+  "relations": [
+    {"from": "owner", "to": "open"},
+    {"from": "owner", "to": "navigate"},
+    {"from": "owner", "to": "fullscreen"},
+    {"from": "display", "to": "open"},
+    {"from": "shell", "to": "fullscreen"},
+    {"from": "crypto", "to": "open"},
+    {"from": "zoom", "to": "open", "type": "extend"},
+    {"from": "play", "to": "open", "type": "extend"},
+    {"from": "render-pdf", "to": "open", "type": "extend"},
+    {"from": "view-text", "to": "open", "type": "extend"}
+  ]
+}

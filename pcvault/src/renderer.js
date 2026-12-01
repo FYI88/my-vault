@@ -786,7 +786,7 @@ async function handleUnlock(e) {
     if (!authCurrent(request)) return;
     const raw = await unlockWithPass(state.manifest, inp.value);
     if (!authCurrent(request)) { vaultWipeRaw(raw); return; }
-    if (!raw) { setErr('unlockErr', 'wrong passphrase'); shake(inp); inp.select(); return; }
+    if (!raw) { setErr('unlockErr', 'Incorrect passphrase. Please try again.'); shake(inp); inp.select(); return; }
     const dek = await vaultImportAESKey(raw);
     vaultWipeRaw(raw);
     await enterWithDek(dek, session, (text) => authStage(request, text));

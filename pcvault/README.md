@@ -14,6 +14,7 @@ One encrypted file holds everything — photos, videos, documents, PDFs, encrypt
 ![Tauri](https://img.shields.io/badge/Tauri-v2%20(Rust)-24c8db?style=for-the-badge&logo=tauri&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-43.0-47848f?style=for-the-badge&logo=electron&logoColor=white)
 ![Security](https://img.shields.io/badge/Security-AES--256--GCM-107c41?style=for-the-badge&logo=shield&logoColor=white)
+![Tests](https://github.com/FYI88/my-vault/actions/workflows/test.yml/badge.svg?branch=updatingtoV2&style=for-the-badge)
 
 </div>
 
@@ -23,11 +24,11 @@ One encrypted file holds everything — photos, videos, documents, PDFs, encrypt
 
 ### Current branch: `updatingtoV2`
 
-This branch adds ordered saves, cancellation of stale decryption results on lock, file-only viewer navigation, immediate imported-filename search, viewer memory cleanup, and a shared two-job thumbnail limit. Electron also gains copied-secret cleanup on expiry/lock/normal quit, persistent background settings, and streamed integrity-cursor saves during unlock.
+V2 opens vaults by index instead of loading the whole file into the renderer, streams saves in order, cancels stale viewer/decryption/thumbnail work on lock, keeps file-only viewer navigation, makes imported filenames immediately searchable, releases viewer media on close, and shares a two-job thumbnail budget. Electron also clears copied secrets on expiry/lock/normal quit, persists background settings, verifies sampled records in a short-lived worker, and skips automatic video previews above 32 MiB.
 
-Run `npm test` for **67 automated tests**, then `npm start` to try the desktop app. Fully quit an older instance before restarting. Live confirmation of the reported large-vault unlock freeze is still pending.
+Run `npm test` for **113 automated tests**, then `npm start` to try the desktop app. Fully quit an older instance before restarting. Real-vault unlock is still unverified; synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory.
 
-Large vaults still require substantial memory during initial loading and ordinary data saves. Streamed unlock reduces memory/IPC copies but still copies the entire file on disk. It preserves the existing integrity checks and requires temporary disk space. The new clipboard and streamed-unlock handlers are Electron-only; Tauri retains full-save fallback and lacks the new clipboard handlers.
+Saves and tamper-cursor updates still rewrite the whole file on disk through a temporary copy, so keep free temp space. Older bridges and Tauri still buffer the whole vault; Electron's whole-file reader caps at 2 GiB, and Tauri's base64 bridge is more limited. The import guard stays at 1.9 GiB. Full playback or export of one large record still decrypts it in memory. Indexed-store, integrity-worker, and clipboard handlers are Electron-only; Tauri keeps the full-save fallback.
 
 See the [root README](../README.md#v2-reliability--performance-updates) for validation details and limitations.
 
@@ -118,7 +119,7 @@ npx tauri build
 ### 5. Test Suite Verification
 ```bash
 npm test
-# → 67 tests: 41 crypto/container/journal + 26 regression checks
+# → 113 tests: 41 crypto/container/journal + 72 node checks
 ```
 
 ---

@@ -1,0 +1,27 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner
+actor "Display / GPU" as display <<system>>
+actor "Desktop Shell" as shell <<system>>
+actor "WebCrypto" as crypto <<system>>
+rectangle "My Vault" {
+  usecase "Open media viewer" as open
+  usecase "Navigate viewer" as navigate
+  usecase "Zoom and pan photo" as zoom
+  usecase "Toggle fullscreen" as fullscreen
+  usecase "Play or pause video" as play
+  usecase "Render PDF" as render_pdf
+  usecase "View text document" as view_text
+}
+owner -- open
+owner -- navigate
+owner -- fullscreen
+open -- display
+fullscreen -- shell
+open -- crypto
+zoom .> open : <<extend>>
+play .> open : <<extend>>
+render_pdf .> open : <<extend>>
+view_text .> open : <<extend>>
+@enduml
