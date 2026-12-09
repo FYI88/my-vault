@@ -131,7 +131,6 @@ pcvault/
 ├── main.js                  # Electron main process (secure app:// protocol, trusted IPC)
 ├── preload.js               # Electron contextBridge (window.vaultAPI)
 ├── vault-header.js          # Atomic streamed manifest replacement
-├── HANDOFF-FABLE.md         # UI handoff notes for contributors
 ├── server.mjs               # Dev server with CSP & security headers
 ├── package.json             # Build targets & scripts
 ├── build/                   # App icons (SVG, PNG, ICO)

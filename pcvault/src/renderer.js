@@ -3141,7 +3141,7 @@ function renderThemePills() {
   });
 }
 
-const FONT_CHOICES = new Set(['default', 'cormorant', 'dm-serif', 'jetbrains', 'gc-beluga']);
+const FONT_CHOICES = new Set(['default', 'cormorant', 'dm-serif', 'jetbrains']);
 function fontChoice() {
   const saved = localStorage.getItem(LS_FONT);
   return FONT_CHOICES.has(saved) ? saved : 'default';
@@ -3579,7 +3579,6 @@ function wire() {
       const labels = {
         default: 'font: theme default', cormorant: 'font: cormorant',
         'dm-serif': 'font: dm serif', jetbrains: 'font: jetbrains',
-        'gc-beluga': 'font: gc beluga',
       };
       toast(labels[p.dataset.font] || 'font changed');
     });

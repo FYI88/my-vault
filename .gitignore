@@ -10,6 +10,18 @@ pcvault/src-tauri/target/
 # Electron
 *.log
 
+# Vault data and secrets — never commit
+*.cvault
+*.cvault.bak
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+recovery-seed*
+
+
 # OS files
 .DS_Store
 Thumbs.db
