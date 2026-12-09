@@ -1,0 +1,51 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontSize 11
+title TD-01 Unlock timing
+
+robust "UI" as UI
+robust "Crypto" as C
+robust "Integrity" as I
+robust "Store" as S
+
+@0
+UI is Submitting
+C is Idle
+I is Idle
+S is Idle
+
+@10
+UI is Deriving
+C is "PBKDF2 600k"
+
+@100
+C is Unwrapping
+
+@110
+UI is Verifying
+C is Imported
+I is Sampling
+S is Reading
+
+@200
+UI is "Saving cursor"
+I is Passed
+S is "Writing manifest"
+
+@300
+UI is Unlocked
+I is Idle
+S is Idle
+
+C@0 <-> @100 : {t_kdf — variable}
+I@110 <-> @200 : {t_sample — ≤ 3 records / 60 s}
+S@200 <-> @300 : {t_save — variable}
+
+legend bottom
+  t_kdf   PBKDF2-SHA-256 with 600,000 iterations; no hard upper bound.
+  t_sample bounded by 3 records and the 60 s integrity timeout.
+  t_save  manifest-change save; Electron reuses unchanged ciphertext.
+  Tamper  timeline ends in Tampered: no cursor save, no unlock.
+end legend
+
+@enduml

@@ -1,0 +1,53 @@
+{
+  "title": "My Vault — Vault Lifecycle",
+  "system": "My Vault",
+  "actors": [
+    {"id": "owner", "name": "Vault Owner"},
+    {"id": "timer", "name": "Inactivity Timer", "kind": "system", "side": "right"},
+    {"id": "shell", "name": "Desktop Shell", "kind": "system", "side": "right"},
+    {"id": "fs", "name": "File System", "kind": "system", "side": "right"},
+    {"id": "dialog", "name": "File Dialog", "kind": "system", "side": "right"},
+    {"id": "crypto", "name": "WebCrypto", "kind": "system", "side": "right"}
+  ],
+  "use_cases": [
+    {"id": "create", "name": "Create a vault"},
+    {"id": "open", "name": "Open a vault"},
+    {"id": "unlock-pass", "name": "Unlock with passphrase"},
+    {"id": "unlock-seed", "name": "Recover with seed"},
+    {"id": "lock", "name": "Lock the vault"},
+    {"id": "auto-lock", "name": "Auto-lock after inactivity"},
+    {"id": "change-pass", "name": "Change passphrase"},
+    {"id": "rotate-seed", "name": "Rotate recovery seed"},
+    {"id": "backup", "name": "Back up the vault"},
+    {"id": "reveal", "name": "Reveal vault file"},
+    {"id": "forget", "name": "Forget vault path"},
+    {"id": "settings", "name": "Open settings"}
+  ],
+  "relations": [
+    {"from": "owner", "to": "create"},
+    {"from": "owner", "to": "open"},
+    {"from": "owner", "to": "unlock-pass"},
+    {"from": "owner", "to": "unlock-seed"},
+    {"from": "owner", "to": "lock"},
+    {"from": "owner", "to": "change-pass"},
+    {"from": "owner", "to": "rotate-seed"},
+    {"from": "owner", "to": "backup"},
+    {"from": "owner", "to": "reveal"},
+    {"from": "owner", "to": "forget"},
+    {"from": "owner", "to": "settings"},
+    {"from": "timer", "to": "auto-lock"},
+    {"from": "auto-lock", "to": "lock", "type": "extend"},
+    {"from": "shell", "to": "reveal"},
+    {"from": "fs", "to": "create"},
+    {"from": "fs", "to": "open"},
+    {"from": "fs", "to": "backup"},
+    {"from": "dialog", "to": "create"},
+    {"from": "dialog", "to": "open"},
+    {"from": "dialog", "to": "backup"},
+    {"from": "crypto", "to": "create"},
+    {"from": "crypto", "to": "unlock-pass"},
+    {"from": "crypto", "to": "unlock-seed"},
+    {"from": "crypto", "to": "change-pass"},
+    {"from": "crypto", "to": "rotate-seed"}
+  ]
+}

@@ -1,6 +1,6 @@
 ﻿# HANDOFF-FABLE — My Vault UI polish pass (for Fable 5)
 
-Read THIS file plus only the files it names. Do not crawl the repo. Goal: UI polish, zero behavior or crypto changes. Branch `master` @ `6394d43` (pre-fable checkpoint, pushed) plus uncommitted Fable batch 2 on top. Section 8 lists what already landed — read it before proposing anything that touches the same selectors. Batch 2 added ~120 lines to `renderer.js`, so §3 line anchors below it drift upward; grep the function name when an anchor misses.
+Read THIS file plus only the files it names. Latest crash-fix status is in §27; §§21–26 are historical and may contain stale branch names, line numbers, test counts, and "uncommitted" labels. Current branch: `updatingtoV2`. Crypto/container edits still require explicit approval. Grep function names rather than relying on old line anchors.
 
 ## 0. Run it (2 min)
 
@@ -114,7 +114,7 @@ Polish pass over Vault grid, Journal, Secrets, tabs, and viewer chrome: spacing 
 - Settings `Motion` card (`#motionPills`, System default): `LS_MOTION` in `localStorage`, `body.reduce-motion` class mirrors the OS media-query kill-list (plus `.v-tabs-ind`, ring fill, decade fill). `reducedMotion()` is the single gate for JS motion (sweep, shake, beat, exits); `applyMotion()` runs at boot.
 - Sandbox lesson: the renderer runs with `sandbox: true`, so `File.path` is always empty there. `+ add files` opens a main-process dialog (`vault:pickFiles`) that returns real paths; bytes cross the bridge and import runs with a parallel paths array. Hidden input plus drag-drop stay as fallbacks that import without paths and are never offered for deletion.
 
-## 13. Gallery hydration v2 (uncommitted, phantom-first)
+## 13. Gallery hydration v2
 
 - `populateGallery` runs a pool of 5 parallel decrypt plus thumb jobs instead of one serial loop; stale runs die via `galleryHydrateSeq`.
 - Queue is photos first, videos after with a 6 s cap plus one full-budget idle retry; damaged videos stay dark and never retry.
@@ -137,4 +137,217 @@ Polish pass over Vault grid, Journal, Secrets, tabs, and viewer chrome: spacing 
 - Tamper checks full payload bytes for every sampled record plus names; test with `photo` but no `photoLen` field still trips.
 - Composer reveal is press-and-hold (the follow-up click is swallowed); keyboard toggling preserved.
 - Smoke proves the lock DOM scrub (`32/32`); suites `41/41`.
+
+## 16. Astra playbook (GPT-6 Astra, repo-linked)
+
+- One prompt, one branch (`astra/*`), one PR, never `master`. Findings rounds stay code-free.
+- Every prompt opens with: read this handoff first, then only files it names. Never touch `vault-crypto.mjs` or `container.mjs`.
+- Every prompt closes with: suites green, both themes, reduced-motion intact, no new deps, no network.
+- Good jobs: scoped reviews, test coverage, UI copy, single-area polish. Bad jobs: crypto, container format, multi-area rewrites.
+- Verify here before merge: parse, HTML balance, CSS braces, `npm test`, smoke suite, plus manual feel. Log each round in §10 or later.
+- Iterate in loops: review artifact, keep list plus kill list back, one variable per round, stop when a round changes nothing worth keeping.
+- Repo agent guide lives at `pcvault/AGENTS.md` (commands, hard rules, UI vocabulary). Point every new agent at both files.
+
+## 17. V2 save-order fix (2026-11-01, updatingtoV2)
+
+- `src/save-writer.mjs` serializes encrypted snapshot writes. `saveVault()` captures the destination and bytes at request time; later writes cannot overtake earlier ones. Lock remains immediate and does not cancel encrypted writes already queued.
+- Write failures show an unsaved-changes warning and reject the requesting caller. The queue recovers so the next save can persist the current state. No automatic retry, close-time flush, snapshot coalescing, or mutation rollback is implemented in this scoped patch.
+- Snapshot-per-request deliberately preserves existing caller completion semantics; reducing full-vault snapshot memory use is deferred rather than combining different vault destinations or silently discarding saves.
+- Verification: original 41 tests plus 4 save-writer regressions pass (45 total); JS syntax and `git diff --check` pass. `bootcheck.mjs` and `smoke.mjs` are absent from the documented session-temp location; no live UI smoke claimed.
+- Added files: `src/save-writer.mjs`, `test/save-writer.test.mjs`; test command extended in `package.json`. Crypto/container untouched. Existing local handoff and agent-guide changes preserved. Remaining review fixes are not implemented yet.
+
+## 18. V2 lock-session invalidation (2026-11-01, updatingtoV2)
+
+- `state.sessionId` increments on lock; loading another vault locks the previous session first. Pending viewer, PDF loading, name indexing, secret/journal/life decrypts, grid rendering, imports and record saves discard results from earlier sessions, including after an immediate unlock. Viewer close invalidates pending work before its exit animation completes.
+- Unlock completion checks its original session before displaying content. Lock also clears recovery words, on-this-day text, and life-stat labels. Gallery run invalidation now happens on lock.
+- Thumbnail generation rejects stale results before creating decrypted URLs; video thumbnail source URLs are released in `finally` on success or failure. General viewer URL lifecycle improvements remain deferred.
+- Added `test/renderer-session.test.mjs`: executes the renderer with boot/import wiring replaced and mocked DOM/crypto delays. Eight regressions cover late text viewing, immediate unlock, viewer close, normal viewing, stale journal/secret/life/name caches, and stale thumbnail publication.
+- Verification: `npm test` passes all 53 tests (original 41 + 4 save-writer + 8 session checks); renderer/test syntax and diff whitespace checks pass. No live Electron, PDF/video rendering, theme, or motion smoke test claimed; external boot/smoke scripts remain unavailable. Crypto/container unchanged. No commit or push.
+
+## 19. V2 remaining review fixes (2026-11-01, updatingtoV2)
+
+- File navigation, viewer counts, open/export/delete guards use file-only records; journal/secret/life records stay out. Imports add known filenames directly to the name cache, and name indexing excludes internal records.
+- Full-size viewer media URLs are revoked on navigation and viewer close. Video-thumbnail source cleanup from §18 remains in place. Export aborts if the view/session changes before the save-dialog result returns.
+- Clipboard expiry moved to Electron main (`clip:copySecret`, `clip:clearSecret`, preload bridge). A digest identifies copied text; expiry at 30 seconds, lock, and normal quit clear only matching clipboard text. Different newer text is preserved. OS clipboard errors are best-effort; force-killing the app cannot run quit cleanup, and clipboard history is not erased.
+- One `saveSettings()` merges existing settings and writes vault path plus background together. Removed duplicate background load. No crypto/container edits, dependencies, network calls, theme/CSS changes, commits, or pushes.
+- Added four renderer regressions and four main-process tests (mock Electron, clipboard, filesystem). `npm test`: 61 passing total. JS syntax checks pass; no live Electron/OS clipboard or visual smoke claimed. Existing local handoff and AGENTS changes preserved.
+
+## 20. Large-vault unlock memory reduction (2026-11-02)
+
+- User reports freeze after password entry. Earlier process snapshot showed an unresponsive window at ~3 GB working set. Read-only metadata inspection found a 1.77 GB vault, 431 records, including 25 videos totaling ~1.64 GB. No content decrypted during investigation. Exact real-password freeze has not been reproduced under instrumentation.
+- Regression first failed: ordinary `enterWithDek()` serialized all file payloads to persist the tiny tamper cursor. New Electron `writeManifestAtomic` IPC streams a temporary copy with a replaced JSON manifest, preserving raw payload bytes and atomic rename. New `vault-header.js` is explicitly packaged. Same renderer write queue orders header and full writes; older bridges retain full-save fallback. Integrity sampling and crypto/container modules remain unchanged.
+- Unlock now combines preference adoption and cursor persistence into one write; legacy life-record migration still uses a full save. This reduces memory/IPC copies, not total disk I/O: a streamed copy of the complete vault still occurs. Initial loading, full data saves, and large-record integrity sampling remain memory-heavy.
+- `src/thumbnail-queue.mjs` bounds grid/gallery thumbnail work to two concurrent jobs; queued stale-session jobs are discarded. Added actual queue tests plus renderer unlock regression and disk-backed header/payload preservation tests.
+- Verification: 67 tests pass; syntax and whitespace checks pass. 256 MiB synthetic streaming check: ~1005 ms, ~38 MiB peak RSS increase. Synthetic file deleted; real vault untouched by tests. User must fully quit/reopen before testing unlock; an existing Electron instance was observed and was not force-closed. No live unlock success claimed, no commit/push.
+
+## 21. Current delivery status (2026-11-02)
+
+- Owner explicitly authorized the GitHub push. `updatingtoV2` tracks `origin/updatingtoV2` at `1006b7a` in `FYI88/my-vault`. Commits: `9464633` (fixes/performance/regression tests), `1006b7a` (both READMEs). Default `master` was not merged or renamed. No PR created. No GitHub Actions runs were present for this branch when checked.
+- Delivered: ordered saves; stale-session guards; file-only navigation/count/export/delete; immediate imported-name search; viewer/video-thumbnail URL cleanup; two-job thumbnail budget; Electron clipboard expiry/lock/normal-quit cleanup; shared settings writer; Electron streamed manifest persistence on unlock.
+- Latest verification: 67 automated tests pass. Main/renderer tests mock Electron/DOM and do not demonstrate live desktop correctness. Real-vault unlock after the memory changes remains unverified. Streamed manifest persistence still copies the whole vault on disk; initial load and normal content saves still buffer large amounts of data. Password derivation and integrity checks were not weakened.
+- Root `README.md` and `pcvault/README.md` now describe V2 as in testing, document shell differences and large-vault limits, and report the current test count. Tauri lacks the new clipboard handlers and uses full-save fallback.
+- `pcvault/AGENTS.md` is pre-existing untracked local work. This handoff contains pre-existing owner changes plus session notes; neither was included in the push. Preserve both. The current instruction is to review the next plan and update this handoff, not implement or push another feature yet.
+
+## 22. Reviewed next-work plan — clean unlock stages first
+
+### Owner preference and scope
+
+Owner likes step-by-step unlock feedback ("checking password…", then each real stage), provided it is clean and fits the existing design. Implement this first in a follow-up task; the other easy wins follow afterward. This section records the reviewed plan only.
+
+### First slice: understated unlock status
+
+- Use one reserved-height status line inside the existing locked-screen form area, shared with recovery-word unlock. Keep the current layout, wordmark, and button style. Reuse bundled JetBrains Mono microcopy, theme text tokens, and existing spacing. A small CSS-only activity mark is optional; no modal, large checklist, new font, fake percentage, or artificial minimum delay.
+- Real stages, driven by actual operation boundaries: `checking password…` (or `checking recovery words…`) → `checking vault integrity…` → `saving vault state…` → `opening your vault…`. Integrity is sampled, so never label it "all files verified". Show migration/preparation copy only if that work actually runs. Do not use a timer to advance stages.
+- Relevant files: `src/index.html` (`screen-locked`, both auth forms), `src/styles.css` (existing form/microcopy/busy/theme/reduced-motion patterns), `src/renderer.js` (`handleUnlock`, `handleSeedRecovery`, `enterWithDek`, `show`, `renderGrid`). Grep current symbols; anchors above predate V2.
+- Preserve `authBusy`, duplicate-submit prevention, session invalidation, cryptographic parameters, and save ordering. Use the originating session/request identity for status changes, including `finally`, so old requests cannot clear a new request's status. Publish each stage before its work starts; yield for a paint where synchronous work would otherwise hide it. No password, recovery words, filenames, or decrypted text in status/logging.
+- Errors replace the active stage with the existing specific error message; stop the busy state, restore usable controls, and allow retry. Integrity failure stays locked. Handle failed persistence explicitly: never show a successful unlock/saved state after a rejected required save. Lock, vault switch, and canceled recovery reset status and invalidate pending updates.
+- Accessibility: persistent `role="status"`, `aria-live="polite"`, `aria-atomic="true"`; mark the active form busy; keep errors separate. Use text as the primary signal. Both cream/mono and OS/manual reduced motion must work with no layout jump, inline styles, inline handlers, new dependency, or network call.
+- Completion semantics: `renderGrid()` is asynchronous today and is not awaited. Decide its completion boundary explicitly: show the unlocked shell promptly, clear the auth status on the actual screen handoff, and let the existing thumbnail/gallery loading feedback handle media. Do not keep authentication busy waiting for every video preview or claim the grid is finished before it is.
+- Verify: real function-flow regressions for ordered stages, password/seed failure, integrity rejection, write failure, successful retry, lock/switch mid-operation, and no stale status updates. Run `npm test` plus syntax checks. Live-check both auth methods, themes, reduced motion, and narrow windows; report untested cases honestly. Progress improves feedback; it does not prove the large-vault freeze is fixed.
+
+### Follow-up order and corrections to the easy-win list
+
+1. **Import preflight (small, substantive):** main checks file size before reading bytes, then imports one file at a time. The current dialog path buffers the whole selection before the renderer's size guard. Re-check the actual opened file/byte count to handle changes after selection; keep drag/drop behavior and originals-verification guarantees.
+2. **Persistent save status:** one compact `saving… / saved / couldn't save` indicator tied to the real queue. A completed older save must not say "saved" while a newer one remains pending; retain failures until recovery. Retry uses current encrypted state and the correct destination. Close-time flushing is a separate change, not an implied guarantee.
+3. **On-demand video previews (needs UX care):** keep a film placeholder and an explicit preview affordance; opening the video still works immediately. Loading previews only when visible is already partly implemented through IntersectionObserver, so that alone is not a new fix. Apply the policy consistently in grid and gallery, deduplicate concurrent requests, and keep the shared two-job limit. Do not silently make gallery videos disappear.
+4. **GitHub test automation:** add a minimal Windows workflow for push/PR, `npm ci`, syntax checks, and `npm test`; prefer installing dependencies without Electron binary download when only Node tests run. Treat live app smoke and release builds as separate jobs/tasks. Current source: `package.json`; proposed file: `.github/workflows/test.yml`.
+
+- Bigger, deferred work: streaming ordinary saves, lazy record loading, and changing container parsing. These are not "easy wins" and require a separate compatibility/data-safety plan; crypto/container approval rules remain in effect.
+
+## 23. Unlock status implemented (2026-11-02, local/uncommitted)
+
+- First slice of §22 implemented in `src/index.html`, `src/styles.css`, and `src/renderer.js`: one reserved-height, static JetBrains Mono status line below the auth controls using existing theme text color. No spinner, fake percentage, artificial dwell time, new dependency, inline style, or crypto/container edit.
+- Password/recovery handlers report their real initial stage, then `enterWithDek` reports integrity check, required state save, and opening. Two animation frames allow status to paint before the next operation. Auth ends at the awaited unlocked-screen handoff, not completion of every media thumbnail.
+- Request identity plus session id prevent an old completion/finally from altering newer status/controls. Lock and active recovery cancellation reset the request. Auth forms expose `aria-busy`; shared status uses polite atomic announcements; existing error regions now have alert roles.
+- Required-save failures leave the vault locked, show disk/file-access retry guidance, and never report opening. Recovery form remains visible until success so its errors stay visible. DEK/unlocked state is published only after required persistence succeeds.
+- Verification: 74 automated tests pass (seven new auth-flow tests: password/recovery stages and failures, tamper rejection, write-failure/retry, stale-request completion). Renderer syntax passes. Live appearance, actual password/recovery unlock, theme/reduced-motion/narrow-window checks remain pending; no live freeze-resolution claim.
+- Other §22 follow-ups (import preflight, persistent save indicator, on-demand video previews, GitHub workflow) are not implemented. GitHub remains at `1006b7a`; no new commit or push for this slice.
+
+## 24. Large-vault performance roadmap (reviewed 2026-11-02, plan only)
+
+Goal: the password screen, typing, and unlock stay responsive for multi-GB vaults. This roadmap supersedes the §22 follow-up order where they conflict. No product code changed for this section.
+
+### Evidence
+
+- Owner's vault: 1,774,782,375 bytes, 431 records, 25 videos totaling ~1.64 GB, largest record ~276 MB (metadata only; nothing decrypted). Owner reports lag before typing the password, then a freeze after submitting it. Earlier frozen renderer measured ~3.1 GB working set.
+- **Hard ceiling, verified:** Electron's Node 24.18.1 `fs.promises.readFile` rejects files over 2 GiB (`ERR_FS_FILE_TOO_LARGE`, tested on a temporary 2 GiB file, then deleted). Headroom is ~355 MiB, about one more large video. A failed silent boot load calls `forgetPath()`, and saves can still produce an over-limit file. Files remain on disk, but the app cannot reopen them.
+- Opening (code inspection): main reads the whole file, then `new Uint8Array(buf)` copies it; IPC transfers it; `parseVault` copies every payload with `slice`. Synthetic test: the parser added 128 MiB for a 64 MiB payload. Together, those transient copies plausibly explain the pre-password lag. The combined Electron path has not been measured.
+- Every content save serializes the whole vault in the renderer, sends it over IPC, and copies it again in main via `Buffer.from(bytes)`. Every unlock now streams a full ~1.77 GB rewrite to disk for the tamper cursor (§20): memory-light, but heavy disk I/O. The tamper sample may decrypt up to three large videos. Originals verification re-reads the entire vault.
+- Tauri bridge base64-encodes whole files; by inspection this exceeds JavaScript string limits for this vault. Not run.
+
+### Review of the previous four-step plan
+
+- Measurement must come first, not third.
+- Parser `subarray` removes one renderer copy but leaves the main-process copies and the 2 GiB ceiling. It becomes throwaway work if index loading follows.
+- A worker targets CPU time, while the evidence points at memory and copies. With index loading, parsing becomes small. Drop the worker unless measurements still show long UI stalls.
+- It missed the 2 GiB ceiling, the main-side copies, the unlock-time full rewrite, and the full re-read during originals verification.
+
+### Phase 0 — Safety and baseline (small; do first)
+
+1. **Size guard plus import preflight:** main checks the selected files' sizes before reading them. Refuse imports that would push the vault past a safety margin below 2 GiB (proposed 1.9 GiB), with a clear message; warn when the vault gets close. Never forget the vault path on a too-large read; show a specific message instead. Add regression tests.
+2. **Benchmark harness:** a synthetic encrypted vault (~1.5 GB, test password, random content) in an isolated profile, so the real vault and settings are never touched. Record time to the password screen, peak memory per process, UI long tasks while typing, unlock time, and vault bytes written per unlock.
+3. **CI:** a Windows workflow running `npm ci` (skipping the Electron binary download) plus `npm test`, to protect the riskier phases.
+
+Exit: guard tested; baseline numbers recorded here.
+
+### Phase 1 — Quick wins (small; no format change)
+
+1. Main returns the read Buffer directly and wraps incoming bytes in `writeFileAtomic` and `writeFile` without copying.
+2. **Unlock writes nothing:** keep the tamper cursor in local per-vault settings, falling back to the manifest value (owner decision). This retires the unlock-time full rewrite and the "saving vault state…" stage.
+3. Optional: parser `subarray`, only if Phase 2 is postponed. Needs container approval and documented shared-buffer ownership.
+
+Exit: the baseline rerun shows fewer full-size copies at open and zero vault bytes written per unlock.
+
+### Phase 2 — Index-only loading (largest step; on-disk format unchanged; needs approval as format-level code)
+
+1. Main streams an index (record metadata, offsets, lengths) with the same validation as `parseVault`: `MAX_RECORDS`, truncation, invalid lengths. It records file identity (size plus modification time).
+2. `vault:readRecord(id)` returns one indexed ciphertext and refuses if the file changed since the index was built.
+3. Renderer records carry no payload by default. A shared loader fetches payloads for the viewer, thumbnails, export, and the tamper sample. Small journal/secret/life records are prefetched after unlock. Session guards are preserved.
+4. **Streamed save plan:** the renderer sends the manifest plus ordered records (keep an existing byte range, or new ciphertext). Main copies kept ranges from the old file into a temp file, appends new data, renames, and returns a fresh index. Cross-test byte-for-byte against `serializeVault`. This removes the 2 GiB vault ceiling; the per-file import guard remains.
+5. Originals verification reads only the new records. Bridges without these handlers (Tauri) keep full loading plus the size guard.
+
+Exit: password-screen memory no longer grows with vault size (target: renderer well under 500 MB for this vault). Save memory is bounded by the largest new item. Backups and older app versions still open files written by the new path.
+
+### Phase 3 — Smooth after unlock (small/medium)
+
+- On-demand video previews in grid and gallery, deduplicated, on the shared queue.
+- Persistent save status: whole-file disk rewrites still take seconds.
+- One-file-at-a-time imports.
+- Measure the tamper-sample cost; if large videos dominate, the owner decides on byte-budget sampling (crypto-module approval).
+
+### Phase 4 — Only if measurements require
+
+Append-friendly container v2, so saves stop rewriting the whole file (format change, migration, phone-vault compatibility); worker parsing; Tauri parity with streamed commands.
+
+### Owner decisions pending
+
+1. Block imports near the 2 GiB limit (Phase 0.1)?
+2. Keep the tamper cursor per machine (Phase 1.2)?
+3. Approve the Phase 2 format-level reader/writer (no on-disk format change)?
+
+## 25. Phase 0 import safety guard (local/uncommitted)
+
+- Owner said "go" to start Phase 0 with the size guard. Added `src/vault-limits.mjs`: allocation-light serialized-size counting, conservative import preflight, 1.9 GiB import ceiling and 1.7 GiB warning threshold.
+- Electron `importFileSize` authorizes only dialog-picked paths and stats before bytes are read. Renderer checks projected selection size before read, returned byte count afterward, and exact encrypted-record size before adding a record. Drag/drop checks capacity before reading/encrypting. Refused records are never offered for originals deletion.
+- Main rejects reads above the existing 2 GiB API ceiling before allocating. Too-large vault-load failures retain the remembered path and show specific guidance. These guards do not make large vault loading faster and do not constitute a global hard limit on every non-import mutation/save. Concurrent import snapshots and file growth between stat/read remain follow-up hardening; the existing readFile API still buffers a selected file after stat.
+- Older bridges without size preflight refuse dialog imports safely rather than buffering without a check. Tauri drag/drop retains renderer checks. Existing selection buffering is unchanged; one-file-at-a-time import is not implemented.
+- Added six regression tests: exact serialized-size counting, capacity boundaries, main read refusal before allocation, import size-path authorization, preserving remembered paths, and drag/drop refusal before bytes are read. `npm test`: 80 total passing. Container/crypto unchanged. No real vault modified by tests. No commit/push.
+- Phase 0 baseline Electron harness and CI remain pending. Phase 1 local tamper-cursor storage and Phase 2 index loading are not approved by this narrow size-guard instruction and remain unimplemented.
+
+## 26. Isolated Electron measurements and narrow fixes (local/uncommitted)
+
+- Added manual harness: `node test/perf-large-vault.mjs 256` (32–1800 MiB accepted). Generates actual encrypted synthetic 32 MiB document records with a test-only password, launches `test/perf-electron.cjs` in a marker-checked temporary userData profile, samples Electron process RSS and renderer heartbeat/long tasks, submits synthetic credentials, and deletes generated vault/profile afterward. No real vault/password/settings used. Not part of `npm test`.
+- Baseline valid 256 MiB run: password screen ready 2967 ms, unlock 3181 ms; main peak 674844 KiB (~659 MiB), renderer peak 1390776 KiB (~1358 MiB); longest sampled heartbeat gap ~1297 ms, longest observed task 215 ms. This reproduces a UI pause at smaller scale, not the owner's exact crash. No 1.5 GiB run attempted yet because renderer memory already exceeded 1 GiB at 256 MiB.
+- Early harness runs falsely submitted before a manifest was loaded: the locked screen is shown by `tryLoad`'s initial `lock()` while read/parse is still pending. This also exposes an actual user-facing race. Added loading status/disabled unlock and guards on password/recovery submission until manifest loading completes. Harness now requires both locked screen and loaded manifest.
+- Removed main-side `new Uint8Array(buf)` read copy; export/full-write paths wrap existing byte views with offset/length rather than copying. No container/crypto edit. No cursor-storage or format change.
+- One after-run at 256 MiB: password screen 2378 ms, unlock 3467 ms; main peak 358048 KiB (~350 MiB), renderer peak 1314192 KiB (~1283 MiB); heartbeat gap ~1113 ms. Main peak decreased ~47%; renderer remains large and unlock is not faster in this run. Single-run results are directional, not statistical proof or real-vault success.
+- `npm test`: 83 passing; syntax and whitespace checks pass. Three added regressions cover no-copy read, byte-view export, and ignoring auth while loading. Big remaining bottleneck is renderer/IPC whole-file buffering. Next: approve/index-only loading, or explicit container approval for a temporary zero-copy parser improvement. No claim the lag is solved. Nothing committed/pushed.
+
+## 27. Large-vault freeze reproduction and indexed I/O fix (local/uncommitted)
+
+### Scope and evidence
+
+- Owner requested "test and fix it" after reports of actual closure and Windows "ne répond pas". Windows Application events previously confirmed AppHangB1/Application Hang (Nov 1) and AppHangTransient (Nov 2), not a proven out-of-memory crash exception.
+- The isolated 1700 MiB baseline **failed before ready to unlock**: renderer ~2731 MiB, main ~1795 MiB at 8.37 s. Harness stopped at its renderer-memory limit and removed only its generated vault/profile. External 120 s/4 GiB process-tree watchdog added; no real vault, passphrase, or settings were used.
+- Goal: eliminate whole-vault loading into the UI, keep existing CVLT v1 format and cryptographic checks, and verify save/reopen instead of optimizing only startup. No edits to `src/container.mjs` or `src/vault-crypto.mjs`; their approval rules remain intact.
+
+### Implemented
+
+- New `vault-store.js` indexes bounded JSON metadata and skips ciphertext at open, returning only metadata plus a random file-session token. `openIndexed`/`readRecordChunk`/`saveIndexed` handlers and preload bridge enforce the currently selected vault. A chunk is at most 4 MiB with its own backing buffer. Index rejects invalid lengths, duplicates, truncation, excessive metadata/record counts. File identity (dev/inode/size/nanosecond mtime/ctime) checked before/after reads and before atomic save commit; external changes require reopening.
+- Streamed saves keep unchanged ciphertext on disk, writing it through one reused 4 MiB buffer into an exclusive temp file. New records carry only their new ciphertext. Flush/close/rename, refresh main-side offsets, release exactly the committed in-memory payloads. Shared queues preserve save order and stable record ids across offset changes. Failure cleanup and original-file preservation tested. Packaged file list includes `vault-store.js`.
+- `src/record-access.mjs` supplies bounded on-demand reads for viewer, thumbnails, export, journal, secrets, life data, and originals verification. Verification of originals reads committed disk bytes, not unsaved memory. Size-count guard counts lazy `photoLen`. Older bridges retain the legacy whole-file path; 1.9 GiB import guard remains deliberately in place.
+- Indexed integrity sampling selects the same sorted ids, count (up to 3), and next cursor as `tamperSample`, and calls the existing full-payload/name checker one record at a time. New `integrity-client.mjs`/`integrity-worker.mjs` move each sampled record into a short-lived worker with the non-extractable CryptoKey cloned, not exported. Encrypted chunks transferred, worker terminated after each record or on lock/failure/timeout. CSP adds only `worker-src 'self'`; no blob workers, eval, network, dependencies, skipped checks, or changed KDF costs.
+- Actual test exposed an additional indefinite wait: `authStage` awaited two rAF callbacks, which Windows may suspend for covered/minimized windows. Regression first timed out; now paint opportunity has a 100 ms fallback and clears timers/frames. Lock/load cancellation releases busy controls and rejects stale indexes.
+- Automatic previews of videos over 32 MiB are skipped to prevent a new post-unlock full-video decrypt burst. Grid keeps clickable film/play placeholders; gallery uses local `src/video-placeholder.svg`. Full viewer playback remains available, small video/photo previews still run. Shared two-job preview budget remains.
+
+### Verification so far
+
+- `npm test`: **111 passing** (original 41 + 70 node:test checks). Added real disk-backed index/save compatibility, >2 GiB metadata read, zero payload bytes on open, authorization/session, exact chunk ownership, queue/failure/rename/cleanup, original sampler equivalence, cancellation, staged-auth and loading regressions. Syntax and diff whitespace checks pass. Count is current here; AGENTS.md's original 41 count is historical and the owner's untracked file remains preserved.
+- `node test/perf-large-vault.mjs 1700`: index-only version completed; ordinary 32 MiB records used ~270–350 MiB renderer peak instead of multi-GB whole-file copies. No whole-file `readFile` call on indexed path.
+- Harder case `1700 --record-mib=264`: before worker, ~59 s unlock and ~1507 MiB peak; after worker, repeated successful runs ~19.5–22.4 s unlock and ~1352–1476 MiB peak (workers share renderer-process RSS). Latest recorded run: ready 712 ms, password-screen renderer ~80 MiB/main ~95 MiB, unlock 20.07 s; visible heartbeat gap ~105 ms, max long task 62 ms. These are synthetic single-run ranges, not real-vault guarantees.
+- `64 --smoke`: real Electron app passes lazy photo/video/document decoding, importing text, readback, journal/secret saves, full lock wipe, index reopen and persisted text/journal/secret reload. This uses generated media (ffmpeg needed only for optional media smoke) and real bridge/worker/CSP, not mock DOM.
+- `32 --tamper`: flipped one synthetic payload byte; real worker rejects it, stays locked, and writes zero bytes. Crypto checks are retained.
+- Final `1700 --record-mib=264 --video-records`: **passed**. Password screen ready 559 ms (~72 MiB renderer/~94 MiB main at that point), unlock 18.43 s; peak renderer including integrity workers ~1418 MiB, main ~162 MiB. Seven clickable placeholders, no automatic full-video loads, no retained record ciphertext; followed for 10 s after unlock. Largest visible heartbeat gap ~97 ms; longest task 53 ms. Generated vault/profile removed, real vault untouched.
+
+### Limits / next verification
+
+- Opening now scales with metadata, not vault payload. Big sampled records still temporarily consume memory in a worker; full playback/export still decrypt one whole record. Save and tamper-cursor persistence still rewrite the entire vault on disk; moving the cursor outside the vault has NOT been approved or implemented. Temp disk space remains necessary.
+- Indexed path can read metadata above 2 GiB; legacy Node whole-file and Tauri base64 paths cannot. Keep the conservative import ceiling until a separate compatibility decision. Small metadata safety caps can reject unusually huge metadata. External file-change refusal is intentional; no silent overwrites.
+- No real-vault unlock tested, no original modified, no migration, no new commit/push. Default branch and GitHub remain unchanged. Next user check should use a backup COPY first, not the original. CI, close-time save flushing, metadata identity locking across separate app processes, and broader performance refactors remain separate work.
+
+## 28. Clipboard expiry investigation (2026-11-03, local/uncommitted)
+
+- Owner confirmed the updated app works, but a secret copied using the row button remained available via BOTH Ctrl+V and Win+V after ten minutes. Never requested/read/logged their secret.
+- Actual Electron 32-second test through `vaultAPI.copySecret` used harmless synthetic text: copy correct, current clipboard empty at 32004 ms, formats empty. Thus normal expiry passed in isolation; owner's exact persistent-paste failure not reproduced.
+- Failing deterministic regression proved an actual weakness: a transient OS clipboard read/clear error caused cleanup to discard its digest permanently. Main now retries once/second up to 60 times, verifies clear took effect, preserves the digest for later lock/quit attempts, and never clears different later clipboard text. Two new regressions pass; 113 total tests pass, syntax/whitespace checks pass.
+- Win+V is a separate security limitation. Experimentally Electron `writeBuffer` for Windows history-exclusion flags REPLACED text instead of adding a safe flag, so this approach was rejected. No unsupported native flags, external dependencies, or global history deletion shipped. Updated copy toast explicitly says Windows history may retain the copied value. Existing history entries cannot be selectively purged through the implemented bridge; user should remove sensitive entries from Win+V and consider disabling clipboard history/cloud sync.
+- `test/clipboard-electron.cjs` is a manual real-OS clipboard test (32s, synthetic text, isolated profile); it REPLACES current clipboard contents and must only run with informed user consent. Normal Ctrl+C is not managed by row-button expiry. Updated cleanup live retest passed at 32041 ms: current clipboard empty, synthetic value absent, formats empty. This does not prove history deletion or reproduce the owner's original contention. Changes require full app restart; no commit/push.
+
+## 29. Easy-wins delivery (2026-12-01, chore/easy-wins)
+
+- GitHub issue #1: wrong-passphrase copy is now `Incorrect passphrase. Please try again.`, and the renderer regression asserts the exact string. No auth, crypto, KDF, retry, or logging changes.
+- Added Windows CI (`.github/workflows/test.yml`): pushes to `master`/`updatingtoV2`, pull requests, and manual dispatch; Node 24, `npm ci` without the Electron binary, `node --check`, then `npm test`. Both READMEs carry the workflow badge.
+- Docs refresh: both READMEs and `AGENTS.md` report 113 passing tests (41 legacy + 72 `node:test`) and describe index-only opening, streamed saves, the 1.9 GiB import guard, the 32 MiB automatic-preview cutoff, and Tauri limits. `UML-MODEL.md` and `diagrams/` are now tracked.
+- The §23–§28 "local/uncommitted" labels are historical: that work shipped in `9464633` and `7c62104`. `updatingtoV2` was level with `origin/updatingtoV2` at `7c62104` before this branch.
+- Verification: `npm test` 113 passing; the renderer regression drives the real async flow with mocked DOM/Electron. No real-vault unlock, live theme, live reduced-motion, or live clipboard-history check claimed. Crypto/container modules untouched.
 

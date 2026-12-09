@@ -1,0 +1,49 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner
+actor "Inactivity Timer" as timer <<system>>
+actor "Desktop Shell" as shell <<system>>
+actor "File System" as fs <<system>>
+actor "File Dialog" as dialog <<system>>
+actor "WebCrypto" as crypto <<system>>
+rectangle "My Vault" {
+  usecase "Create a vault" as create
+  usecase "Open a vault" as open
+  usecase "Unlock with passphrase" as unlock_pass
+  usecase "Recover with seed" as unlock_seed
+  usecase "Lock the vault" as lock
+  usecase "Auto-lock after inactivity" as auto_lock
+  usecase "Change passphrase" as change_pass
+  usecase "Rotate recovery seed" as rotate_seed
+  usecase "Back up the vault" as backup
+  usecase "Reveal vault file" as reveal
+  usecase "Forget vault path" as forget
+  usecase "Open settings" as settings
+}
+owner -- create
+owner -- open
+owner -- unlock_pass
+owner -- unlock_seed
+owner -- lock
+owner -- change_pass
+owner -- rotate_seed
+owner -- backup
+owner -- reveal
+owner -- forget
+owner -- settings
+auto_lock -- timer
+auto_lock .> lock : <<extend>>
+reveal -- shell
+create -- fs
+open -- fs
+backup -- fs
+create -- dialog
+open -- dialog
+backup -- dialog
+create -- crypto
+unlock_pass -- crypto
+unlock_seed -- crypto
+change_pass -- crypto
+rotate_seed -- crypto
+@enduml

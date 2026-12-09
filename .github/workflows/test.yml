@@ -1,0 +1,47 @@
+name: test
+
+on:
+  push:
+    branches: [master, updatingtoV2]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: pcvault
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: pcvault/package-lock.json
+
+      - name: Install dependencies (skip Electron binary)
+        run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+      - name: Syntax check
+        shell: pwsh
+        run: |
+          $files = @('main.js', 'preload.js', 'vault-store.js', 'vault-header.js')
+          $files += Get-ChildItem -Path src -Recurse -File | Where-Object { $_.Extension -in '.js', '.mjs' } | ForEach-Object { $_.FullName }
+          foreach ($file in $files) {
+            node --check $file
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Run tests
+        run: npm test

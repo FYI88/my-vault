@@ -1,0 +1,69 @@
+@startuml
+!pragma layout smetana
+hide empty description
+skinparam defaultFontSize 11
+title SM-01 Vault lifecycle — state machine
+
+[*] --> NoVault
+
+NoVault : entry / clear path, manifest, items
+NoVault : do / show welcome
+NoVault --> Loading : open requested [file chosen] / load manifest
+NoVault --> Unlocking : create requested [bridge available] / AD-01
+
+Loading : entry / loading = true; disable unlock
+Loading : do / read and index manifest
+Loading : exit / loading = false
+Loading --> Locked : manifest valid / show locked
+Loading --> NoVault : invalid or oversize / toast
+
+Locked : entry / dek = null; unlocked = false; wipe caches
+Locked : do / show locked screen
+Locked --> Unlocking : passphrase submitted / AD-02
+Locked --> Unlocking : seed submitted / AD-03
+
+Unlocking : entry / disable submit; show progress
+Unlocking : do / derive, unwrap, tamper sample
+Unlocking : exit / re-enable submit
+Unlocking --> Unlocked : DEK + integrity OK / enter
+Unlocking --> Locked : wrong credential / error
+Unlocking --> Tampered : tamper detected / wipe + warn
+Unlocking --> Locked : lock requested / invalidate session
+
+Unlocked : entry / unlocked = true; render grid
+Unlocked : do / accept actions; idle timer
+Unlocked : exit / wipe
+Unlocked --> Locked : lock requested / AD-16
+Unlocked --> Locked : idle timeout [idleMin > 0] / AD-16
+Unlocked --> Saving : save requested / AD-17
+Unlocked --> Closed : window closed / clear clipboard
+
+Saving : entry / enqueue save
+Saving : do / write and rename
+Saving : exit / update byteLength
+Saving --> Unlocked : success / update size
+Saving --> SaveFailed : failure / toast
+
+SaveFailed : entry / toast error
+SaveFailed : do / keep in-memory state
+SaveFailed --> Unlocked : acknowledged
+
+Tampered : entry / wipe keys; show warning
+Tampered : do / stay locked
+Tampered --> Locked : dismissed
+
+Closed : entry / clear timers
+Closed --> [*]
+
+note right of Tampered
+  Tampered never returns to Unlocked.
+  Dismissal always lands in Locked.
+end note
+
+note bottom of Closed
+  Closed is terminal for the process.
+  Manual lock, idle lock and quit all
+  converge on AD-16 before this point.
+end note
+
+@enduml

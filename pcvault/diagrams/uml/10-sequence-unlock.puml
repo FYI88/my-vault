@@ -1,0 +1,76 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontSize 11
+title SEQ-02 Unlock with Passphrase — Electron indexed path
+autonumber
+
+actor "OWNER : Vault Owner" as owner
+participant "UI : AppController" as ui
+participant "AUTH : AuthController" as auth
+participant "CRYPTO : CryptoCore" as crypto
+participant "INT : IntegrityClient" as int
+participant "STORE : IndexedStore" as store
+participant "SHELL : Electron main" as shell
+participant "FS : File System" as fs
+
+owner -> ui : submit passphrase
+activate ui
+ui -> auth : handleUnlock(pass)
+activate auth
+auth -> crypto : unlockWithPass(manifest, pass)
+activate crypto
+crypto --> auth : rawDek or null
+deactivate crypto
+note right of auth
+  null → wrong passphrase;
+  clear input, stay locked
+end note
+
+auth -> crypto : vaultImportAESKey(rawDek)
+auth -> crypto : vaultWipeRaw(rawDek)
+
+auth -> int : checkIndexedIntegrity(...)
+activate int
+int -> store : readRecordChunk(token, id, offset, length)
+activate store
+store -> shell : readRecordChunk(...)
+activate shell
+shell -> fs : read record bytes
+fs --> shell : bytes
+shell --> store : chunk
+deactivate shell
+store --> int : chunk
+deactivate store
+int -> crypto : tamperSample(record)
+crypto --> int : {tampered, tamperIdx}
+int --> auth : integrity result
+deactivate int
+note over auth, int
+  tamper → wipe keys and caches,
+  show warning, stay locked
+end note
+
+auth -> store : saveManifest()
+activate store
+store -> store : saveVault()
+store -> shell : saveIndexed(token, manifest, records)
+activate shell
+shell -> fs : temp write + fsync + rename
+fs --> shell : ok
+shell --> store : {byteLength}
+deactivate shell
+store --> auth : {byteLength}
+deactivate store
+
+auth --> ui : enterWithDek(dek); render grid
+deactivate auth
+ui --> owner : unlocked screen
+deactivate ui
+
+note bottom
+  Tauri replaces openIndexed/readRecordChunk with
+  readFile + parseVault. The header-only
+  writeManifestAtomic path is a no-token fallback.
+end note
+
+@enduml

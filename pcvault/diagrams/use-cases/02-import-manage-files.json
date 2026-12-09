@@ -1,0 +1,38 @@
+{
+  "title": "My Vault — Import and Manage Files",
+  "system": "My Vault",
+  "actors": [
+    {"id": "owner", "name": "Vault Owner"},
+    {"id": "fs", "name": "File System", "kind": "system", "side": "right"},
+    {"id": "dialog", "name": "File Dialog", "kind": "system", "side": "right"},
+    {"id": "crypto", "name": "WebCrypto", "kind": "system", "side": "right"}
+  ],
+  "use_cases": [
+    {"id": "import-dialog", "name": "Import files via dialog"},
+    {"id": "import-drop", "name": "Import files by drag-and-drop"},
+    {"id": "search", "name": "Search files"},
+    {"id": "reorder", "name": "Reorder files"},
+    {"id": "export", "name": "Export decrypted copy"},
+    {"id": "delete-item", "name": "Delete item"},
+    {"id": "delete-originals", "name": "Delete originals"}
+  ],
+  "relations": [
+    {"from": "owner", "to": "import-dialog"},
+    {"from": "owner", "to": "import-drop"},
+    {"from": "owner", "to": "search"},
+    {"from": "owner", "to": "reorder"},
+    {"from": "owner", "to": "export"},
+    {"from": "owner", "to": "delete-item"},
+    {"from": "owner", "to": "delete-originals"},
+    {"from": "dialog", "to": "import-dialog"},
+    {"from": "dialog", "to": "export"},
+    {"from": "fs", "to": "import-dialog"},
+    {"from": "fs", "to": "import-drop"},
+    {"from": "fs", "to": "export"},
+    {"from": "fs", "to": "delete-originals"},
+    {"from": "crypto", "to": "import-dialog"},
+    {"from": "crypto", "to": "import-drop"},
+    {"from": "crypto", "to": "export"},
+    {"from": "delete-originals", "to": "import-dialog", "type": "extend"}
+  ]
+}

@@ -1,0 +1,52 @@
+@startuml
+!pragma layout smetana
+skinparam packageStyle rectangle
+title My Vault — package structure (PKG-01…PKG-12)
+
+package "my-vault" as pkg01 <<root>> {
+  package "pcvault" as pkg02 <<application>> {
+    package "src" as pkg03 <<source>> {
+      package "vendor/pdfjs" as pkg04 <<vendor>>
+      package "fonts" as pkg05 <<resource>>
+    }
+    package "test" as pkg06 <<test>>
+    package "src-tauri" as pkg07 <<shell>> {
+      package "src" as pkg08 <<source>>
+      package "capabilities" as pkg09 <<config>>
+    }
+    package "build" as pkg10 <<resource>>
+    package "docs" as pkg11 <<doc>>
+    package "legacy root files" as pkg12 <<legacy>>
+  }
+}
+
+pkg06 ..> pkg03 : «import»\npure modules only
+pkg03 ..> pkg04 : «import»\nstatic assets
+pkg03 ..> pkg05 : «import»\nlocal fonts
+pkg07 ..> pkg08 : «use»
+pkg07 ..> pkg09 : «use»
+pkg02 ..> pkg03 : «build»
+pkg02 ..> pkg07 : «build»
+
+note right of pkg03
+  Pure, Node-testable modules:
+  vault-crypto, container, journal,
+  record-access, save-writer,
+  thumbnail-queue, vault-limits.
+end note
+
+note bottom of pkg12
+  Stale index.html, renderer.js and
+  phantom-gallery.mjs at the pcvault root.
+  Not used by the running app.
+end note
+
+note bottom of pkg02
+  Forbidden dependencies:
+  src → Node fs/path/electron/Tauri APIs;
+  src → test or src-tauri;
+  test → DOM-bound modules;
+  vendor/pdfjs → any network fetch.
+end note
+
+@enduml
