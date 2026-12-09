@@ -1,0 +1,67 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontSize 11
+title AD-02 Unlock with Passphrase — activity
+
+|Owner|
+start
+:Submit passphrase;
+
+|AuthController|
+:Disable submit;
+
+|CryptoCore|
+:Derive KEK\nPBKDF2-SHA-256, 600k;
+:Unwrap DEK with KEK;
+
+if (DEK unwrapped?) then (yes)
+  :Import DEK as\nnon-extractable key;
+  :Wipe raw DEK;
+
+  |IntegrityWorker|
+  :Sample up to 3 records\n(round-robin cursor);
+  :Per record: unwrap item key,\ndecrypt name and payload,\nwipe plaintext;
+
+  if (any failure?) then (yes)
+    |AuthController|
+    :Wipe keys and caches;\nshow tamper warning;
+    |Owner|
+    :Stay locked;
+    stop
+  else (no)
+    |Store|
+    :Persist new tamperIdx;
+
+    |Shell|
+    :Write manifest atomically\n(indexed save, or full save);
+
+    if (save ok?) then (yes)
+      |AuthController|
+      :enterWithDek(dek);\nrender grid;
+      |Owner|
+      :Unlocked;
+      stop
+    else (no)
+      |AuthController|
+      :Show save error;
+      |Owner|
+      :Stay locked;
+      stop
+    endif
+  endif
+else (no)
+  |AuthController|
+  :"Wrong passphrase";\nclear input;
+  |Owner|
+  :Stay locked;
+  stop
+endif
+
+legend right
+  The three samples may run in parallel,
+  but only one record's ciphertext is
+  resident at a time in the Electron
+  worker path.
+endlegend
+
+@enduml

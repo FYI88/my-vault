@@ -1,0 +1,84 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontSize 11
+title MyVaultProfile — UML profile for My Vault
+
+package "MyVaultProfile" <<profile>> {
+  class "Class" as MClass <<metaclass>>
+  class "Property" as MProperty <<metaclass>>
+  class "Interface" as MInterface <<metaclass>>
+  class "Component" as MComponent <<metaclass>>
+  class "Actor" as MActor <<metaclass>>
+
+  class "vaultRecord" as SVaultRecord <<stereotype>> {
+    + encryption : AES-256-GCM
+    + keyOwner : itemKey | DEK
+    + wipeOnLock : Boolean
+  }
+
+  class "manifest" as SManifest <<stereotype>> {
+    + plaintext : true
+    + containsPII : false
+  }
+
+  class "plaintext" as SPlaintext <<stereotype>>
+  class "transient" as STransient <<stereotype>> {
+    + persistence : memory-only
+    + wipeOnLock : true
+  }
+  class "session" as SSession <<stereotype>>
+  class "port" as SPort <<stereotype>> {
+    + direction : provided | required
+  }
+  class "shell" as SShell <<stereotype>> {
+    + trust : trusted
+  }
+  class "worker" as SWorker <<stereotype>> {
+    + lifetime : per-record
+  }
+  class "UI screen" as SUIScreen <<stereotype>> {
+    + trust : untrusted
+  }
+  class "controller" as SController <<stereotype>>
+  class "PII" as SPII <<stereotype>> {
+    + classification : confidential
+  }
+  class "ciphertext" as SCiphertext <<stereotype>>
+  class "future" as SFuture <<stereotype>> {
+    + status : planned
+  }
+
+  SVaultRecord --|> MClass : «extends»
+  SManifest --|> MClass : «extends»
+  SPlaintext --|> MClass : «extends»
+  STransient --|> MClass : «extends»
+  SSession --|> MClass : «extends»
+  SUIScreen --|> MClass : «extends»
+  SController --|> MClass : «extends»
+  SPII --|> MProperty : «extends»
+  SCiphertext --|> MProperty : «extends»
+  SPort --|> MInterface : «extends»
+  SShell --|> MComponent : «extends»
+  SWorker --|> MComponent : «extends»
+  SFuture --|> MActor : «extends»
+}
+
+legend bottom
+  Applications
+  «vaultRecord»  VaultRecord and its six concrete subclasses
+  «transient»    JournalYear, SecretPayload, LifePayload, VaultSession
+  «PII»          PhotoRecord.name, JournalDay.text, SecretPayload.secret, LifePayload.dob
+  «future»       planned only; not applied to any as-is element
+
+  Constraints
+  CON-PRF-01  Every «PII» property is inside a «vaultRecord» or a «transient» object.
+  CON-PRF-02  No «plaintext» element may carry «PII».
+  CON-PRF-03  Every «transient» element is reachable from VaultSession.wipe().
+  CON-PRF-04  Only «shell» elements may touch FilePort.
+  CON-PRF-05  Only «port» interfaces cross the renderer/shell trust boundary.
+  CON-PRF-06  «future» elements must not appear in as-is diagrams.
+  CON-PRF-07  Every «vaultRecord» owns exactly one ItemKeyWrap.
+  CON-PRF-08  Every «worker» terminates after one record.
+end legend
+
+@enduml

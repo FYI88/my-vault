@@ -1,0 +1,282 @@
+@startuml
+!pragma layout smetana
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 12
+skinparam classFontSize 12
+title My Vault — domain class model (CLS-01…CLS-23)
+
+class Vault <<aggregate root>> {
+  - path : String [0..1]
+  - manifest : VaultManifest [0..1]
+  - dek : CryptoKey [0..1]
+  - items : VaultRecord [0..*]
+  - unlocked : Boolean
+  - loading : Boolean
+  - storeToken : String [0..1]
+  - sessionId : Integer
+  - byteLength : Integer
+  - recordCount : Integer
+  + create(passphrase, seedPhrase) : VaultManifest
+  + open(path) : VaultManifest
+  + unlockWithPassphrase(passphrase) : Boolean
+  + unlockWithSeed(phrase) : Boolean
+  + enterWithDek(dek) : void
+  + save() : SaveResult
+  + saveManifest() : SaveResult
+  + lock() : void
+  + importFile(file, sourcePath) : VaultRecord
+  + encryptRecord(kind, mime, name, bytes) : VaultRecord
+  + decryptRecord(record) : Bytes
+  + deleteRecord(id) : void
+  + verifySample() : IntegrityResult
+  + verifyRecordFromDisk(record) : Boolean
+  + exportRecord(id, destination) : void
+}
+
+class VaultManifest <<data>> {
+  - v : Integer = 1
+  - createdAt : EpochMillis
+  - iters : Integer = 600000
+  - vaultId : Hex16
+  - wrap : PassphraseWrap
+  - seedWrap : SeedWrap
+  - tamperIdx : Integer
+  - prefs : VaultPreferences
+  + toJSON() : Object
+  + fromJSON(object) : VaultManifest
+  + advanceCursor(count) : Integer
+}
+
+class VaultPreferences <<data>> {
+  - galleryStyle : GalleryStyle = phantom
+  - pgCols : Integer = 5
+  - pgRows : Integer = 0
+  - pgScale : Real = 1.0
+  + normalize() : VaultPreferences
+  + toJSON() : Object
+}
+
+abstract class WrappedKey <<data>> {
+  - iv : Base64
+  - data : Base64
+}
+
+class PassphraseWrap <<data>> {
+  - salt : Base64
+}
+
+class SeedWrap <<data>> {
+  - salt : Base64
+}
+
+class ItemKeyWrap <<data>> {
+  - key : Base64
+}
+
+abstract class VaultRecord <<record>> {
+  - id : RecordId
+  - kind : RecordKind
+  - mime : MimeType
+  - size : Integer
+  - createdAt : EpochMillis
+  - nameIv : Base64
+  - name : Base64
+  - iv : Base64
+  - itemKey : Base64
+  - photoIv : Base64
+  - photoLen : Integer
+  - photo : Bytes [0..1]
+  - year : Integer [0..1]
+  + unwrapItemKey(dek) : CryptoKey
+  + decryptName(itemKey) : String
+  + decryptPayload(itemKey) : Bytes
+  + ciphertextLength() : Integer
+  + isFileKind() : Boolean
+}
+
+class PhotoRecord <<record>>
+class VideoRecord <<record>>
+class DocRecord <<record>>
+class JournalRecord <<record>>
+class SecretRecord <<record>>
+class LifeRecord <<record>>
+
+class JournalYear <<data>> {
+  - v : Integer = 1
+  - year : Integer
+  - days : Map<DateKey, JournalDay>
+  + parse(json) : JournalYear
+  + serialize() : String
+  + sortedKeys() : DateKey [0..*]
+  + search(query) : DateKey [0..*]
+  + streak() : Integer
+  + toMarkdown(fmtDay) : String
+}
+
+class JournalDay <<data>> {
+  - text : String
+  - mood : Mood
+  - updatedAt : EpochMillis
+  + wordCount() : Integer
+  + growthStage() : Integer
+  + isBlank() : Boolean
+}
+
+class SecretPayload <<data>> {
+  - label : String
+  - category : SecretCategory
+  - username : String
+  - secret : String
+  - url : String
+  - notes : String
+  - updatedAt : EpochMillis
+  + validate() : ValidationResult
+  + toJSON() : Object
+  + fromJSON(object) : SecretPayload
+}
+
+class LifePayload <<data>> {
+  - dob : DateKey
+  - expectancy : Integer = 90
+  + validate() : Boolean
+  + weeksLived(today) : Integer
+  + weeksRemaining(today) : Integer
+  + toJSON() : Object
+}
+
+class VaultSession <<controller>> {
+  - idleTimer : Timer [0..1]
+  - urls : Set<ObjectURL>
+  - thumbCache : Map<RecordId, ObjectURL>
+  - nameCache : Map<RecordId, String>
+  - journalCache : Map<Integer, JournalYear>
+  - secretsCache : Map<RecordId, SecretPayload>
+  - lifeCache : LifePayload [0..1]
+  - viewer : ViewerState [0..1]
+  - gallery : GalleryController [0..1]
+  - newIds : Set<RecordId>
+  - pendingOriginals : OriginalFile [0..*]
+  + activate(sessionId) : void
+  + isActive(sessionId) : Boolean
+  + wipe() : void
+  + registerUrl(url) : void
+  + releaseUrls() : void
+  + cacheName(id, name) : void
+  + cacheThumb(id, url) : void
+  + resetIdle() : void
+}
+
+class OriginalFile <<data>> {
+  - id : RecordId
+  - path : String
+  - name : String
+}
+
+class IntegrityResult <<data>> {
+  - tampered : Boolean
+  - tamperIdx : Integer
+}
+
+class SaveResult <<data>> {
+  - token : String [0..1]
+  - byteLength : Integer
+}
+
+class VaultError <<exception>> {
+  - kind : ErrorKind
+  - message : String
+}
+
+enum RecordKind {
+  photo
+  video
+  doc
+  journal
+  secret
+  life
+}
+
+enum SecretCategory {
+  login
+  api
+  ssh
+  phone
+  card
+  note
+}
+
+enum Mood {
+  growing
+  blooming
+  sunny
+  rainy
+  quiet
+  loving
+}
+
+enum GalleryStyle {
+  phantom
+  phantom-v2
+  drift
+}
+
+Vault "1" *-- "1" VaultManifest
+Vault "1" *-- "0..*" VaultRecord
+Vault "1" *-- "0..1" VaultSession
+VaultManifest "1" *-- "1" PassphraseWrap
+VaultManifest "1" *-- "1" SeedWrap
+VaultManifest "1" *-- "1" VaultPreferences
+
+WrappedKey <|-- PassphraseWrap
+WrappedKey <|-- SeedWrap
+WrappedKey <|-- ItemKeyWrap
+VaultRecord "1" *-- "1" ItemKeyWrap
+
+VaultRecord <|-- PhotoRecord
+VaultRecord <|-- VideoRecord
+VaultRecord <|-- DocRecord
+VaultRecord <|-- JournalRecord
+VaultRecord <|-- SecretRecord
+VaultRecord <|-- LifeRecord
+
+JournalRecord ..> JournalYear : «transient»
+JournalYear "1" *-- "0..*" JournalDay
+SecretRecord ..> SecretPayload : «transient»
+LifeRecord ..> LifePayload : «transient»
+
+VaultSession "1" *-- "0..*" OriginalFile
+Vault ..> IntegrityResult
+Vault ..> SaveResult
+Vault ..> VaultError
+
+VaultRecord --> RecordKind : kind
+SecretPayload --> SecretCategory : category
+JournalDay --> Mood : mood
+VaultPreferences --> GalleryStyle : galleryStyle
+
+note right of Vault
+  dek ≠ null ⇒ unlocked = true
+  unlocked = false ⇒ dek = null
+  items.id is unique; array order is display order
+end note
+
+note right of VaultManifest
+  Header is plaintext by design.
+  prefs contains no PII.
+end note
+
+note bottom of VaultRecord
+  Subclasses: PhotoRecord (p), VideoRecord (v),
+  DocRecord (d), JournalRecord (j),
+  SecretRecord (d), LifeRecord (l).
+  doc and secret share the d prefix; kind disambiguates.
+  ItemKeyWrap is the delete unit.
+end note
+
+note bottom of VaultSession
+  Memory-only runtime caches; wipe() on lock.
+  ViewerState and GalleryController are defined in §6/§7.
+end note
+
+@enduml

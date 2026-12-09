@@ -1,0 +1,36 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner
+actor "File System" as fs <<system>>
+actor "File Dialog" as dialog <<system>>
+actor "WebCrypto" as crypto <<system>>
+rectangle "My Vault" {
+  usecase "Browse journal year" as browse_year
+  usecase "Open journal day" as open_day
+  usecase "Save journal entry" as save_entry
+  usecase "Set mood" as set_mood
+  usecase "Search journal" as search
+  usecase "View streak" as streak
+  usecase "View year progress" as progress
+  usecase "View life in weeks" as life_weeks
+  usecase "Set life data" as set_life
+  usecase "Clear life data" as clear_life
+  usecase "Export journal year" as export_year
+}
+owner -- browse_year
+owner -- open_day
+owner -- save_entry
+owner -- set_mood
+owner -- search
+owner -- streak
+owner -- progress
+owner -- life_weeks
+owner -- set_life
+owner -- clear_life
+owner -- export_year
+export_year -- dialog
+export_year -- fs
+save_entry -- crypto
+set_life -- crypto
+@enduml

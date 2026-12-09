@@ -1,0 +1,28 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontSize 12
+title IOD-03 Unlock — interaction overview
+
+start
+
+if (method?) then (passphrase)
+  #LightYellow:ref\nSEQ-02 Unlock with Passphrase;
+else (seed)
+  #LightYellow:ref\nSEQ-03 Seed Recovery;
+endif
+
+if (success?) then (yes)
+  #LightYellow:ref\nSEQ-14 Gallery Hydration\n(optional);
+  stop
+else (no)
+  :Stay locked /\ntamper warning;
+  stop
+endif
+
+note right
+  Each ref is opaque. Sequence internals
+  live in §15; this overview only orders
+  the interactions.
+end note
+
+@enduml

@@ -1,0 +1,22 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner
+actor "Display / GPU" as display <<system>>
+rectangle "My Vault" {
+  usecase "Toggle gallery" as toggle
+  usecase "Choose gallery style" as style
+  usecase "Adjust gallery grid" as grid
+  usecase "Open item from gallery" as open_item
+}
+owner -- toggle
+owner -- style
+owner -- grid
+owner -- open_item
+toggle -- display
+style -- display
+grid -- display
+style .> toggle : <<extend>>
+grid .> toggle : <<extend>>
+open_item .> toggle : <<extend>>
+@enduml

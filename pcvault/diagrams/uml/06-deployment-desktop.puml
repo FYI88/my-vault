@@ -1,0 +1,57 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontSize 11
+title My Vault — desktop deployment (NODE-01…NODE-08)
+
+node "User Workstation\nNODE-01" as ws <<device>> {
+  node "Electron Runtime\nNODE-02" as electron <<execution environment>> {
+    artifact "Renderer\nindex.html + renderer.js\n+ crypto + workers" as er
+    artifact "Main process\nmain.js + preload.js\n+ vault-store.js + vault-header.js" as em
+    er --> em : IPC\n«trust boundary»
+  }
+
+  node "Tauri Runtime\nNODE-03" as tauri <<execution environment>> {
+    artifact "WebView2 renderer\nsame src/" as tr
+    artifact "Rust backend\nlib.rs" as tb
+    tr --> tb : invoke
+  }
+
+  node "Local Disk\nNODE-04" as disk <<device>> {
+    artifact "myvault.cvault" as vf
+    artifact "settings.json" as sf
+    artifact "background/bg.*" as bg
+  }
+
+  node "Display / GPU\nNODE-05" as display <<device>>
+  node "OS Clipboard\nNODE-06" as clip <<device>>
+  node "Native Dialogs\nNODE-07" as dialogs <<device>>
+  node "Dev Server\nNODE-08" as dev <<execution environment>>
+}
+
+em --> vf : fs
+em --> sf : fs
+em --> bg : fs
+tb --> vf : fs
+tb --> sf : fs
+
+er --> display : canvas / media
+tr --> display : canvas / media
+
+em --> clip : secret text\n≤ 30 s
+em --> dialogs : trusted paths
+tb --> dialogs : trusted paths
+
+dev ..> er : HTTP localhost\n(optional, development)
+
+note bottom of ws
+  No cloud, server, database, or remote backup node exists.
+  connect-src 'self'; no fetch/XHR anywhere.
+  The renderer side of the IPC connector is untrusted.
+end note
+
+note right of dev
+  Optional server.mjs preview.
+  Serves src/ only; no vault access.
+end note
+
+@enduml
