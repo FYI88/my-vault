@@ -8,7 +8,7 @@ Goal-level UML 2.5 use-case diagrams for the shipped My Vault desktop app. The s
 - **System boundary**: the My Vault desktop application. Actors sit outside it.
 - **Goal level**: internal steps such as deriving a KEK, reading the manifest, saving the vault, encrypting a record, validating the container, sampling for tampering, enforcing size limits, authorizing paths, and clearing the clipboard are folded into the goal they support. They are not drawn as separate ellipses.
 - **Not a flow chart**: ordering, decisions, and error flows belong in `UML-MODEL.md` §4.5, §13, §14, and §15, not here.
-- **Planned features excluded**: albums, notes, trash, and Windows Hello quick unlock from `PLAN.md` are not in these diagrams.
+- **Planned features excluded**: albums, notes, trash, and Windows Hello quick unlock from `../../../docs/internal/PLAN.md` are not in these diagrams.
 
 ## Diagram index
 

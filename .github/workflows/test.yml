@@ -2,8 +2,9 @@ name: test
 
 on:
   push:
-    branches: [master, updatingtoV2]
+    branches: [master]
   pull_request:
+    branches: [master]
   workflow_dispatch:
 
 permissions:

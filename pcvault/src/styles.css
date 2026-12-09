@@ -165,10 +165,10 @@ body.theme-mono ::-webkit-scrollbar{ width:6px; height:6px; }
 body.theme-mono ::-webkit-scrollbar-thumb{ background:#000; border-color:#000; border-width:1px; }
 body.theme-mono ::-webkit-scrollbar-thumb:hover{ background:#000; border-color:#000; }
 body.theme-mono{ scrollbar-width:thin; scrollbar-color:#000 transparent; }
-/* ----- mono typography: geometric monospace (GC Beluga Mono) replaces the
-   cream theme's serif pairing — DM Serif Display + Cormorant Garamond. */
-body.theme-mono{ font-family:'GC Beluga Mono',monospace; font-size:14px; }
-body.theme-mono .vault-input{ font-family:'GC Beluga Mono',monospace; font-size:0.88rem; }
+/* ----- mono typography: JetBrains Mono replaces the cream theme's serif
+   pairing — DM Serif Display + Cormorant Garamond. */
+body.theme-mono{ font-family:'JetBrains Mono',monospace; font-size:14px; }
+body.theme-mono .vault-input{ font-family:'JetBrains Mono',monospace; font-size:0.88rem; }
 body.theme-mono .vault-wordmark,
 body.theme-mono .vault-wordmark-bar,
 body.theme-mono .vault-head h1,
@@ -180,7 +180,7 @@ body.theme-mono .vault-btn,
 body.theme-mono .hud-btn,
 body.theme-mono .hud-chip,
 body.theme-mono .journal-entry-row,
-body.theme-mono .add-btn{ font-family:'GC Beluga Mono',monospace; font-style:normal; }
+body.theme-mono .add-btn{ font-family:'JetBrains Mono',monospace; font-style:normal; }
 body.theme-mono .vault-head h1{ font-size:1.3rem; }
 body.theme-mono .titlebar .vault-head h1{ font-size:0.82rem; }
 body.theme-mono .vault-sub{ font-size:0.75rem; }
@@ -389,7 +389,7 @@ textarea.vault-input{ resize:vertical; text-align:left; line-height:1.5; }
 .vault-bg-custom{ display:flex; gap:0.5rem; margin-top:0.6rem; }
 .vault-btn-small{ width:auto; padding:0.32rem 0.8rem; font-size:0.75rem; font-family:'JetBrains Mono',monospace; }
 .vault-btn-ghost{ background:transparent; color:var(--mauve-dark); border:1px solid var(--border); }
-body.theme-mono .vault-btn-small{ font-family:'GC Beluga Mono',monospace; }
+body.theme-mono .vault-btn-small{ font-family:'JetBrains Mono',monospace; }
 
 .vault-error{
   color:var(--rose-dark); font-family:'JetBrains Mono',monospace; font-size:0.68rem;
@@ -1209,8 +1209,6 @@ body.font-dm-serif,
 body.font-dm-serif *{ font-family:'DM Serif Display',serif !important; }
 body.font-jetbrains,
 body.font-jetbrains *{ font-family:'JetBrains Mono',monospace !important; }
-body.font-gc-beluga,
-body.font-gc-beluga *{ font-family:'GC Beluga Mono',monospace !important; }
 
 /* ----- keyboard shortcuts help overlay (Ctrl+? / Ctrl+/) ----- */
 .shortcuts-help{

@@ -3,7 +3,7 @@
 > **Status:** model and specification only. No diagrams, images, Mermaid, or PlantUML are generated in this file.
 > **Purpose:** give a diagram author everything needed to draw every UML 2.5 diagram type for My Vault: elements, attributes, operations, relationships, multiplicities, flows, states, messages, constraints, and source evidence.
 > **Scope:** current shipped behavior. Planned/roadmap features are marked future and listed in §21 so they cannot be confused with the as-is model.
-> **Primary sources:** `pcvault/` source code, root `README.md`, `pcvault/README.md`, `AGENTS.md`, `HANDOFF.md`, `HANDOFF-FABLE.md`, `FUTURE_USES.md`, `PLAN.md`.
+> **Primary sources:** `pcvault/` source code, root `README.md`, `pcvault/README.md`, `AGENTS.md`, `docs/internal/HANDOFF.md`, `docs/internal/HANDOFF-FABLE.md`, `FUTURE_USES.md`, `docs/internal/PLAN.md`.
 
 ---
 
@@ -72,10 +72,10 @@ Every element carries an ID so a diagram tool can use stable names:
 | `README.md` (root) | 267 lines | Product statement, security architecture, feature table, build, audit report |
 | `pcvault/README.md` | 188 lines | Near-duplicate product summary and V2 branch notes |
 | `pcvault/AGENTS.md` | — | Contributor rules, invariants, test expectations |
-| `pcvault/HANDOFF.md` | — | Shipped feature history, security model, known limits |
-| `pcvault/HANDOFF-FABLE.md` | — | UI map, invariants, gallery/journal/secrets details |
+| `docs/internal/HANDOFF.md` | — | Shipped feature history, security model, known limits |
+| `docs/internal/HANDOFF-FABLE.md` | — | UI map, invariants, gallery/journal/secrets details |
 | `FUTURE_USES.md` | 43 lines | Planned Windows Hello quick unlock |
-| `pcvault/PLAN.md` | — | Roadmap: albums, notes, trash, quick unlock |
+| `docs/internal/PLAN.md` | — | Roadmap: albums, notes, trash, quick unlock |
 | `pcvault/src/renderer.js` | 3,961 lines | All UI behavior, session state, viewer, journal, secrets, settings |
 | `pcvault/src/index.html` | 588 lines | Screens, tabs, overlays, settings markup |
 | `pcvault/src/styles.css` | 1,585 lines | Themes, motion, layout (not modeled in detail) |
@@ -315,7 +315,7 @@ The renderer runs all cryptography through WebCrypto. The shell moves bytes to a
 | ID | Requirement | Priority | Acceptance criteria | Source |
 |---|---|---|---|---|
 | `FR-UX-01` | Theme selection | P2 | Cream (default) or mono; persisted in `localStorage`. | `applyTheme`, `LS_THEME` |
-| `FR-UX-02` | Font selection | P3 | Theme default, Cormorant, DM Serif, JetBrains, GC Beluga; local only. | `applyFont`, `LS_FONT` |
+| `FR-UX-02` | Font selection | P3 | Theme default, Cormorant, DM Serif, JetBrains; local only. | `applyFont`, `LS_FONT` |
 | `FR-UX-03` | Background selection | P2 | Wormhole, particles, custom image, custom video; custom copy stored in userData. | `mountBackground`, `vault:pickBackground` |
 | `FR-UX-04` | Motion selection | P2 | System, full, reduced; honors `prefers-reduced-motion`; all rAF loops stop on lock/tab switch. | `applyMotion`, `reducedMotion` |
 | `FR-UX-05` | Screenshot shield | P2 | Content protection on/off; Electron only; documented limits. | `shield:set`, `applyShield` |
@@ -948,7 +948,7 @@ Invariant: only files imported through the dialog flow have a path; drag-and-dro
 | `Mood` | `growing`, `blooming`, `sunny`, `rainy`, `quiet`, `loving` | `''` | Journal day |
 | `GalleryStyle` | `phantom`, `phantom-v2`, `drift` | `phantom` | Manifest prefs |
 | `Theme` | `cream`, `mono` | `cream` | `localStorage` |
-| `FontChoice` | `default`, `cormorant`, `dm-serif`, `jetbrains`, `gc-beluga` | `default` | `localStorage` |
+| `FontChoice` | `default`, `cormorant`, `dm-serif`, `jetbrains` | `default` | `localStorage` |
 | `BackgroundChoice` | `wormhole`, `particles`, `image`, `video` | `wormhole` | `localStorage` |
 | `MotionChoice` | `system`, `full`, `reduced` | `system` | `localStorage` |
 | `OriginalsMode` | `keep`, `delete` | `keep` | `localStorage` |
@@ -3475,17 +3475,17 @@ Total: 72 `node:test` cases plus 41 legacy assertions = 113 checks. The README�
 
 | Feature | Status | Source | Model impact if built |
 |---|---|---|---|
-| Windows Hello session quick unlock | Planned, not shipped | `FUTURE_USES.md`, `PLAN.md` | New actor `ACT-10`, `VaultAPI.verifyUserPresence`, new state in `SM-02`, new security invariant |
-| Albums / tags | Planned, not shipped | `PLAN.md` Track A | `VaultRecord.albums: String[*]`; new use cases; filter UI |
-| Captions | Planned, not shipped | `PLAN.md` Track B | `VaultRecord.caption` encrypted; search matches caption |
-| Text notes (`kind=note`) | Planned, not shipped | `PLAN.md` Track B | New `NoteRecord` subclass; ID prefix; editor pane |
-| Recently deleted / trash | Planned, not shipped | `PLAN.md` Track C | Soft-delete state; key retained until purge; conflicts with current crypto-delete |
-| Backup reminder | Planned, not shipped | `PLAN.md` Track C | Settings state; no vault schema change |
-| Move vault | Planned, not shipped | `PLAN.md` Track C | Shell operation; path bookmark update |
-| `--verify <file>` CLI | Planned, not shipped | `PLAN.md` Track C | Headless tamper sample; new deployment artifact |
+| Windows Hello session quick unlock | Planned, not shipped | `FUTURE_USES.md`, `docs/internal/PLAN.md` | New actor `ACT-10`, `VaultAPI.verifyUserPresence`, new state in `SM-02`, new security invariant |
+| Albums / tags | Planned, not shipped | `docs/internal/PLAN.md` Track A | `VaultRecord.albums: String[*]`; new use cases; filter UI |
+| Captions | Planned, not shipped | `docs/internal/PLAN.md` Track B | `VaultRecord.caption` encrypted; search matches caption |
+| Text notes (`kind=note`) | Planned, not shipped | `docs/internal/PLAN.md` Track B | New `NoteRecord` subclass; ID prefix; editor pane |
+| Recently deleted / trash | Planned, not shipped | `docs/internal/PLAN.md` Track C | Soft-delete state; key retained until purge; conflicts with current crypto-delete |
+| Backup reminder | Planned, not shipped | `docs/internal/PLAN.md` Track C | Settings state; no vault schema change |
+| Move vault | Planned, not shipped | `docs/internal/PLAN.md` Track C | Shell operation; path bookmark update |
+| `--verify <file>` CLI | Planned, not shipped | `docs/internal/PLAN.md` Track C | Headless tamper sample; new deployment artifact |
 | Full Tauri parity | Planned, not shipped | README, `tauri-bridge.js` | New Rust commands; remove fallbacks |
-| Slideshow / memory lane | Planned, not shipped | `PLAN.md` Track D | New gallery mode; idle screensaver |
-| Favorites | Open question | `PLAN.md` | Possibly a special album |
+| Slideshow / memory lane | Planned, not shipped | `docs/internal/PLAN.md` Track D | New gallery mode; idle screensaver |
+| Favorites | Open question | `docs/internal/PLAN.md` | Possibly a special album |
 
 The as-is model in §1–§19 must not rely on these features. Where a roadmap item is named outside this section (for example `ACT-10` or the `«future»` profile stereotype), it is explicitly marked future and is not part of any as-is diagram. §21 is the authoritative roadmap list.
 
@@ -3494,7 +3494,7 @@ The as-is model in §1–§19 must not rely on these features. Where a roadmap i
 | # | Claim | Code reality | Impact on model |
 |---:|---|---|---|
 | 1 | README: “67 automated tests”; `AGENTS.md`: “41/41” | 72 `node:test` cases + 41 legacy assertions = 113 checks | Test count is not a model element; note in §19.9 |
-| 2 | `PLAN.md`: “52/52 tests green” | Same 113-check suite | Historical plan snapshot |
+| 2 | `docs/internal/PLAN.md`: “52/52 tests green” | Same 113-check suite | Historical plan snapshot |
 | 3 | README: “rich in-app plaintext editor” for text/PDF | Viewer renders text read-only via `textContent`, first 200 KiB; no editor | No editor use case or class; only preview |
 | 4 | README: opening/saves “still buffer the whole file” | Electron has metadata-only indexed open and streamed save; full-file fallback remains for Tauri/browser | Model includes both paths; indexed is primary on Electron |
 | 5 | README: Tauri “5.4 MB EXE & 29 MB RAM” | Historical measurement; README itself says not current | Deployment figures are illustrative, not guarantees |
@@ -3695,8 +3695,8 @@ Note: `doc` and `secret` both use the `d` prefix; `kind` disambiguates them.
 | Tauri config | `pcvault/src-tauri/tauri.conf.json`, `pcvault/src-tauri/capabilities/default.json` |
 | Product claims | `README.md`, `pcvault/README.md` |
 | Contributor rules | `pcvault/AGENTS.md` |
-| Shipped history | `pcvault/HANDOFF.md`, `pcvault/HANDOFF-FABLE.md` |
-| Roadmap | `FUTURE_USES.md`, `pcvault/PLAN.md` |
+| Shipped history | `docs/internal/HANDOFF.md`, `docs/internal/HANDOFF-FABLE.md` |
+| Roadmap | `FUTURE_USES.md`, `docs/internal/PLAN.md` |
 | Tests | `pcvault/test/` |
 
 ### 22.8 Appendix H — diagram production order

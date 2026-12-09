@@ -2,7 +2,7 @@
   "tool": "security-audit/run-greps.py",
   "engine": "re",
   "scanned_at": "2026-08-18T07:19:22.130608+00:00",
-  "root": "C:\\Users\\HP\\Documents\\cyclee\\pcvault",
+  "root": "C:\\Users\\<user>\\Documents\\<old-workspace>\\pcvault",
   "groups": [
     {
       "id": "dom-sinks",

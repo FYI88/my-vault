@@ -1,12 +1,33 @@
 {
-  "name": "pcvault",
+  "name": "my-vault",
   "productName": "My Vault",
-  "version": "0.1.0",
-  "description": "Offline encrypted photo vault for personal use — one encrypted file, nothing ever leaves the PC.",
+  "version": "0.2.0",
+  "description": "Offline zero-knowledge encrypted vault for photos, videos, documents, journals, and secrets.",
   "main": "main.js",
-  "author": "you",
-  "license": "UNLICENSED",
+  "author": "FYI88",
+  "license": "MIT",
   "private": true,
+  "homepage": "https://github.com/FYI88/my-vault#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FYI88/my-vault.git"
+  },
+  "bugs": {
+    "url": "https://github.com/FYI88/my-vault/issues"
+  },
+  "keywords": [
+    "encryption",
+    "vault",
+    "offline",
+    "privacy",
+    "electron",
+    "tauri",
+    "aes-256-gcm",
+    "zero-knowledge"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "electron .",
     "dev": "node server.mjs",

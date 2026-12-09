@@ -24,12 +24,12 @@ Offline zero-knowledge vault. Electron plus Tauri shells share `src/`. No networ
 
 - One branch per job (`astra/*`, `fable/*`), one PR, never `master`.
 - Findings rounds stay code-free with severity `blocker`, `should-fix`, `nit`.
-- Read `HANDOFF-FABLE.md` first, then only files it names. Log each round there (§10 or later).
+- Read `docs/internal/HANDOFF-FABLE.md` first, then only files it names. Log each round there (§10 or later).
 
 ## UI vocabulary
 
 - Tabs and segmented rows: sliding pill (`.v-tabs` plus indicator, snap on hidden, animate on click).
 - Binary choices: `role=switch` controls. Three or more options: pills.
-- Labels are `JetBrains Mono` uppercase microcopy. Display type is DM Serif italic (GC Beluga Mono in mono theme).
+- Labels are `JetBrains Mono` uppercase microcopy. Display type is DM Serif italic, and the mono theme uses JetBrains Mono.
 - Motion tokens: `--ease`, `--ease-spring`, `--t-fast/med/slow`. Enter animations use `backwards` fill.
 - Every rAF loop stops on lock plus tab switch. Every grid stays memory-only (no disk caches).

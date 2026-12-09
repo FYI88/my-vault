@@ -11,14 +11,14 @@ One encrypted file holds everything — photos, videos, documents, PDFs, encrypt
 
 <br/>
 
-![Status](https://img.shields.io/badge/Status-V2%20in%20testing-d99b26?style=for-the-badge)
+![Status](https://img.shields.io/badge/Status-Open%20Source-107c41?style=for-the-badge)
 ![Offline](https://img.shields.io/badge/Offline-No%20network-107c41?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078d4?style=for-the-badge&logo=windows&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-v2%20(Rust)-24c8db?style=for-the-badge&logo=tauri&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-43.0-47848f?style=for-the-badge&logo=electron&logoColor=white)
 ![Security](https://img.shields.io/badge/Security-AES--256--GCM-107c41?style=for-the-badge&logo=shield&logoColor=white)
-![Tests](https://github.com/FYI88/my-vault/actions/workflows/test.yml/badge.svg?branch=updatingtoV2&style=for-the-badge)
-![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-1f6feb?style=for-the-badge)
+![Tests](https://github.com/FYI88/my-vault/actions/workflows/test.yml/badge.svg?branch=master&style=for-the-badge)
+![License](https://img.shields.io/badge/License-MIT-1f6feb?style=for-the-badge)
 
 </div>
 
@@ -54,8 +54,6 @@ git clone https://github.com/FYI88/my-vault.git
 cd my-vault/pcvault
 npm ci && npm start
 ```
-
-To try the current fixes, run `git switch updatingtoV2` from the cloned repository before starting the app. Fully quit an older running instance first.
 
 ## V2 Reliability & Performance Updates
 
@@ -206,7 +204,6 @@ pcvault/
 ├── main.js                  # Electron main process (secure app:// protocol, trusted IPC)
 ├── preload.js               # Electron contextBridge (window.vaultAPI)
 ├── vault-header.js          # Atomic streamed manifest replacement
-├── HANDOFF-FABLE.md         # UI handoff notes for contributors
 ├── server.mjs               # Dev server with CSP & security headers
 ├── package.json             # Build targets & scripts
 ├── build/                   # App icons (SVG, PNG, ICO)
@@ -259,11 +256,20 @@ All 10 security audit findings from August 2026 are **fully resolved**:
 
 ---
 
+## Contributing
+
+My Vault is open source under the MIT license. Contributions are welcome.
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Report security issues privately as described in [SECURITY.md](SECURITY.md).
+- Good first issues are labelled [`good first issue`](https://github.com/FYI88/my-vault/labels/good%20first%20issue).
+
 ## License
 
-This project is released under the **PolyForm Noncommercial License 1.0.0**.
+This project is released under the **MIT License**. You may use, modify,
+distribute, and sell copies of the software, provided the copyright notice and
+license text are included.
 
-- Personal use, learning, forking, and noncommercial sharing are allowed.
-- Commercial use is not allowed without separate permission from the maintainer.
-
-See `LICENSE` for full terms.
+See [LICENSE](LICENSE) for the full terms. Third-party components and assets are
+listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

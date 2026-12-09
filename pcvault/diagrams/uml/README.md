@@ -26,7 +26,7 @@ Each diagram has a `.puml` source plus rendered `.png` and `.svg`.
 ## Conventions
 
 - Labels are English and match `UML-MODEL.md`.
-- The diagrams are **as-is**. Planned features from `PLAN.md` and `«future»` profile elements are excluded from applied models.
+- The diagrams are **as-is**. Planned features from `../../../docs/internal/PLAN.md` and `«future»` profile elements are excluded from applied models.
 - One representative scenario is drawn per type, not every model instance in §5–§18.
 - `!pragma layout smetana` is required because Graphviz `dot` is not installed. Exact placement may differ from a Graphviz render.
 - The component diagram uses labelled dependency arrows for ports and a package-level `«IPC»` connector for `VaultAPI`; it does not draw a lollipop for every port. The 31 Electron channels and 13 Tauri commands are summarized on that connector.
@@ -58,4 +58,4 @@ The shared renderer caches PlantUML 1.2024.7 at `~/.cache/plantuml/plantuml-1.20
 
 - [`../../UML-MODEL.md`](../../UML-MODEL.md) — source model, §5–§18.
 - [`../use-cases/README.md`](../use-cases/README.md) — use-case index, actor legend, folded-UC table.
-- [`../../PLAN.md`](../../PLAN.md) — planned work that is deliberately excluded.
+- [`../../../docs/internal/PLAN.md`](../../../docs/internal/PLAN.md) — planned work that is deliberately excluded.
