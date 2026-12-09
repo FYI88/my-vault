@@ -185,4 +185,5 @@ All 10 security audit findings from August 2026 are **fully resolved**:
 
 ## License
 
-PolyForm Noncommercial License 1.0.0. See [LICENSE](../LICENSE) for terms.
+MIT License. See [LICENSE](../LICENSE) for terms. Third-party components and
+assets are listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
