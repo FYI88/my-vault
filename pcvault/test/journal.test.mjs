@@ -3,7 +3,7 @@
 // into plant-growth stages.
 import assert from 'node:assert/strict';
 import {
-  dateKey, todayKey, yearKey, yearOf, emptyYear, parseYearJSON, serializeYear,
+  dateKey, yearKey, emptyYear, parseYearJSON, serializeYear,
   calcStreak, entryWordCount, growthStage, sortedDayKeys, searchYear,
 } from '../src/journal.mjs';
 
@@ -58,7 +58,6 @@ await t('emptyYear returns an empty blob for a given year', () => {
 });
 
 await t('streak counts consecutive filled days ending today', () => {
-  const today = todayKey();
   const d = new Date();
   const keys = [];
   for (let i = 0; i < 3; i++) {

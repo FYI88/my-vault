@@ -1665,8 +1665,6 @@ async function adoptLifeFromLocalStorage() {
 function yearProgress(year) {
   const now = new Date();
   const start = new Date(year, 0, 1);
-  const end = new Date(year, 11, 31, 23, 59, 59, 999);
-  const total = (end - start) / 86400000 + 1 / 86400000; // days incl fraction
   const totalDays = Math.round((new Date(year, 11, 31) - new Date(year, 0, 1)) / 86400000) + 1;
   if (year < now.getFullYear()) return { pct: 100, passed: totalDays, remaining: 0, total: totalDays };
   if (year > now.getFullYear()) return { pct: 0, passed: 0, remaining: totalDays, total: totalDays };
@@ -3764,7 +3762,7 @@ function wire() {
       if (k === '/' || k === '?' || (e.key === '/' || e.key === '?')) { e.preventDefault(); if (isHelpOpen()) hideHelp(); else showHelp(); return; }
       // viewer photo zoom: Ctrl+= / Ctrl+- / Ctrl+0 (also plain +/- when viewer open, handled below)
       if (e.key === '=' || e.key === '+' || k === '=' || k === '+') {
-        if (viewerOpen() && !$('itemImg').classList.contains('hidden')) { e.preventDefault(); const r = $('itemImg').getBoundingClientRect(); setViewerZoom(viewerZoom * 1.25, 50, 50); return; }
+        if (viewerOpen() && !$('itemImg').classList.contains('hidden')) { e.preventDefault(); setViewerZoom(viewerZoom * 1.25, 50, 50); return; }
       }
       if (e.key === '-' || e.key === '_' || k === '-') {
         if (viewerOpen() && !$('itemImg').classList.contains('hidden')) { e.preventDefault(); setViewerZoom(viewerZoom * 0.8, 50, 50); return; }
