@@ -1,6 +1,6 @@
 {
-  "name": "my-vault",
-  "productName": "My Vault",
+  "name": "vault",
+  "productName": "Vault",
   "version": "0.2.0",
   "description": "Offline zero-knowledge encrypted vault for photos, videos, documents, journals, and secrets.",
   "main": "main.js",
@@ -36,7 +36,7 @@
   },
   "build": {
     "appId": "com.pcvault.app",
-    "productName": "My Vault",
+    "productName": "Vault",
     "files": [
       "main.js",
       "vault-header.js",
@@ -55,8 +55,14 @@
       "icon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "my-vault-portable.exe"
+      "artifactName": "vault-portable.exe"
     }
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "minimatch": "^11.0.8",
+    "glob": "^14.0.6",
+    "semver": "^7.8.6"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",

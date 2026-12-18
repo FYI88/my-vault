@@ -3,7 +3,7 @@
 // Run: npm run dev   (PORT env overrides the default 8779)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = normalize(fileURLToPath(new URL('./src/', import.meta.url)));

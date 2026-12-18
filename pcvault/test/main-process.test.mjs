@@ -35,6 +35,11 @@ function harness() {
   const fs = { promises: {
     stat: async () => ({ size: fileSize, isFile: () => true }),
     readFile: async () => { reads++; lastRead = Buffer.from([1]); return lastRead; },
+    open: async () => ({
+      stat: async () => ({ size: fileSize, isFile: () => true }),
+      readFile: async () => { reads++; lastRead = Buffer.from([1]); return lastRead; },
+      close: async () => {},
+    }),
     writeFile: async (p, bytes) => { lastWrite = bytes; },
   }, readFileSync: () => settings, writeFileSync: (p, value) => { settings = value; } };
   const modules = { electron, fs, path, crypto, url,

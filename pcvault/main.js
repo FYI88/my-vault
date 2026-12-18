@@ -334,10 +334,15 @@ ipcMain.handle('vault:importFileSize', async (_e, filePath) => {
 ipcMain.handle('vault:readFile', async (_e, filePath) => {
   const norm = path.normalize(filePath);
   if (samePath(filePath, vaultPath) || allowedImportPaths.has(norm)) {
-    const stat = await fsp.stat(filePath);
-    if (stat.size > 2 ** 31 - 1) throw new Error('VAULT_TOO_LARGE: file exceeds the current 2 GiB reader limit');
-    const buf = await fsp.readFile(filePath);
-    return buf;
+    const fh = await fsp.open(filePath, 'r');
+    try {
+      const stat = await fh.stat();
+      if (!stat.isFile()) throw new Error('not a file');
+      if (stat.size > 2 ** 31 - 1) throw new Error('VAULT_TOO_LARGE: file exceeds the current 2 GiB reader limit');
+      return await fh.readFile();
+    } finally {
+      await fh.close();
+    }
   }
   throw new Error('forbidden path');
 });
@@ -447,7 +452,6 @@ ipcMain.handle('vault:clearBackground', () => {
 ipcMain.handle('vault:getBackground', async () => {
   if (!bgFilePath) return null;
   try {
-    await fsp.access(bgFilePath);
     const buf = await fsp.readFile(bgFilePath);
     const ext = path.extname(bgFilePath).toLowerCase();
     const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg']);
