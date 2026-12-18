@@ -1,6 +1,6 @@
 <div align="center">
 
-# My Vault
+# Vault
 
 **Offline zero-knowledge encrypted vault for photos, videos, documents, journal entries, and secrets.**
 
