@@ -26,7 +26,7 @@ One encrypted file holds everything — photos, videos, documents, PDFs, encrypt
 
 ## App Preview
 
-![My Vault lock screen](docs/images/lock-screen.png)
+![Vault lock screen](docs/images/lock-screen.png)
 
 ## Who Is This For
 
@@ -182,7 +182,7 @@ npm run dev
 
 ### 4. Production Build Pipeline
 ```bash
-# Build Portable Electron EXE (dist/my-vault-portable.exe)
+# Build Portable Electron EXE (dist/vault-portable.exe)
 npm run dist
 
 # Build Lightweight Tauri Setup (src-tauri/target/release/bundle/nsis/)
@@ -258,7 +258,7 @@ All 10 security audit findings from August 2026 are **fully resolved**:
 
 ## Contributing
 
-My Vault is open source under the MIT license. Contributions are welcome.
+Vault is open source under the MIT license. Contributions are welcome.
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 - By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).

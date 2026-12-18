@@ -1,6 +1,6 @@
 <div align="center">
 
-# My Vault
+# Vault
 
 **Zero-knowledge, offline encrypted photo & document vault with an encrypted journal, secrets vault, and dual Electron + Tauri desktop shells.**
 
@@ -109,7 +109,7 @@ npm run dev
 
 ### 4. Production Build Pipeline
 ```bash
-# Build Portable Electron EXE (dist/my-vault-portable.exe)
+# Build Portable Electron EXE (dist/vault-portable.exe)
 npm run dist
 
 # Build Lightweight Tauri Setup (src-tauri/target/release/bundle/nsis/)
