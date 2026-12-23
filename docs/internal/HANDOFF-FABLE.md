@@ -351,3 +351,9 @@ Append-friendly container v2, so saves stop rewriting the whole file (format cha
 - The §23–§28 "local/uncommitted" labels are historical: that work shipped in `9464633` and `7c62104`. `updatingtoV2` was level with `origin/updatingtoV2` at `7c62104` before this branch.
 - Verification: `npm test` 113 passing; the renderer regression drives the real async flow with mocked DOM/Electron. No real-vault unlock, live theme, live reduced-motion, or live clipboard-history check claimed. Crypto/container modules untouched.
 
+## 30. ASCII landscapes and file browsing (astra/ascii-vault)
+
+- Added three local ASCII landscapes for authentication, plus prints in the empty state, document fallback and shortcuts dialog. Saved background choices take precedence. The artwork redraws on resize or selection.
+- Search, file type and sort order apply to the grid, gallery and viewer. Lock clears these controls. Choose manual order to drag files. Added keyboard activation for tiles and a sidebar shortcuts button.
+- Verified 113 tests, JS syntax, a separate renderer harness check for filtering and sorting, Electron previews in both themes with reduced motion, the generated 64 MiB smoke suite and a 256 MiB benchmark. Tauri remains unverified.
+
