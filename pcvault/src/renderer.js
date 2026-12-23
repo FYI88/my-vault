@@ -14,7 +14,7 @@ import { readRecordBytes, checkIndexedIntegrity } from './record-access.mjs';
 import { verifyRecordInWorker } from './integrity-client.mjs';
 import { MAX_VAULT_BYTES, WARN_VAULT_BYTES, vaultByteLength, importFits } from './vault-limits.mjs';
 import { initWormhole } from './wormhole.mjs';
-import { initAscii, observePrint } from './ascii.mjs';
+import { initAscii, observePrint, refreshPrints } from './ascii.mjs';
 import { initParticles } from './particles.mjs';
 import { createPhantomGallery } from './phantom-gallery.mjs';
 import { createPhantomGalleryV2 } from './phantom-gallery-v2.mjs';
@@ -290,7 +290,9 @@ function applyMotion() {
 function renderMotionPills() {
   const mode = motionChoice();
   document.querySelectorAll('#motionPills .vault-pill').forEach((p) => {
-    p.classList.toggle('on', p.dataset.motion === mode);
+    const on = p.dataset.motion === mode;
+    p.classList.toggle('on', on);
+    p.setAttribute('aria-pressed', String(on));
   });
 }
 
@@ -352,7 +354,11 @@ function openSettings() {
 }
 function revealVaultFile() {
   if (!state.path) return;
-  if (window.vaultAPI && window.vaultAPI.reveal) window.vaultAPI.reveal(state.path);
+  if (!window.vaultAPI || typeof window.vaultAPI.reveal !== 'function') {
+    toast('show in folder is only available in the desktop app');
+    return;
+  }
+  window.vaultAPI.reveal(state.path);
   toast(state.path);
 }
 const ACTIONS = {
@@ -422,6 +428,7 @@ function ensureHelpOverlay() {
         <div><h4>navigation</h4>
           <p><kbd>Esc</kbd> back / close viewer / exit gallery / leave settings / back to Vault</p>
           <p><kbd>Backspace</kbd> back (when not typing)</p>
+          <p><kbd>Ctrl</kbd>+<kbd>P</kbd> command palette — jump to a file or action</p>
           <p><kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> cycle Vault ↔ Journal ↔ Secrets</p>
           <p><kbd>Ctrl</kbd>+<kbd>1</kbd> Vault &nbsp; <kbd>Ctrl</kbd>+<kbd>2</kbd> Journal &nbsp; <kbd>Ctrl</kbd>+<kbd>3</kbd> Secrets</p>
           <p><kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> focus search</p>
@@ -446,6 +453,7 @@ function ensureHelpOverlay() {
           <p><kbd>Ctrl</kbd>+<kbd>3</kbd> secrets &nbsp; <kbd>Ctrl</kbd>+<kbd>N</kbd> new secret</p>
           <p><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save secret</p>
           <p><kbd>Enter</kbd> save (when in form)</p>
+          <p>generator drafts a local random secret</p>
           <p>eye icon = reveal · copy clears in 30s</p>
         </div>
         <div><h4>general</h4>
@@ -455,8 +463,9 @@ function ensureHelpOverlay() {
       <p class="vault-sub shortcuts-help-note">Shortcuts work when unlocked. Ctrl/Cmd both work on Mac.</p>
     </div>`;
   document.body.appendChild(el);
-  observePrint($('helpPrint'));
-  el.addEventListener('cancel', hideHelp);
+  observePrint($('helpPrint'), 2);
+  el.addEventListener('cancel', (e) => { e.preventDefault(); hideHelp(); });
+  el.addEventListener('close', () => { el.classList.add('hidden'); });
   el.addEventListener('click', (e) => { if (e.target === el) hideHelp(); });
   const close = el.querySelector('#shortcutsHelpClose');
   if (close) close.addEventListener('click', hideHelp);
@@ -465,14 +474,15 @@ function ensureHelpOverlay() {
 function showHelp() {
   const el = ensureHelpOverlay();
   el.classList.remove('hidden');
-  el.showModal();
+  if (!el.open) el.showModal();
 }
 function hideHelp() {
   const el = $('shortcutsHelp');
-  if (el?.open) {
-    el.close();
-    el.classList.add('hidden');
+  if (!el) return;
+  if (el.open) {
+    try { el.close(); } catch {}
   }
+  el.classList.add('hidden');
 }
 function isHelpOpen() {
   const el = $('shortcutsHelp');
@@ -844,6 +854,9 @@ async function handleSeedRecovery(e) {
 // ---- lock ----
 function lock() {
   hideHelp();
+  closePalette(false);
+  setDropOverlay(false);
+  dragDepth = 0;
   if (integrityAbort) { integrityAbort.abort(); integrityAbort = null; }
   resetAuthStatus();
   state.loading = false;
@@ -885,6 +898,9 @@ function lock() {
   editingSecretId = null;
   state.pendingOriginals = [];
   if ($('secretsSearchInput')) $('secretsSearchInput').value = '';
+  if ($('secretsSearchRow')) $('secretsSearchRow').classList.remove('has-query');
+  if ($('journalSearchInput')) $('journalSearchInput').value = '';
+  if ($('journalSearchRow')) $('journalSearchRow').classList.remove('has-query');
   if ($('secretsLabel')) $('secretsLabel').value = '';
   if ($('secretsUsername')) $('secretsUsername').value = '';
   if ($('secretsSecret')) { $('secretsSecret').value = ''; $('secretsSecret').type = 'password'; }
@@ -915,7 +931,10 @@ function lock() {
   hideGalleryProgress();
   destroyGallery();
   state.galleryMode = false;
-  if ($('galleryToggleBtn')) $('galleryToggleBtn').classList.remove('on');
+  if ($('galleryToggleBtn')) {
+    $('galleryToggleBtn').classList.remove('on');
+    $('galleryToggleBtn').setAttribute('aria-pressed', 'false');
+  }
   setHidden('phantomGallery', true);
   if ($('galleryExitBtn')) setHidden('galleryExitBtn', true);
   showOverlay('itemOverlay', false);
@@ -1225,6 +1244,7 @@ async function maybeOfferOriginalsDelete() {
 
 // ---- drag-and-drop reordering (native HTML5 DnD) ----
 let dragId = null;
+let dragDepth = 0;
 
 // Move `fromId` to sit before (`after` false) or after (`after` true) `toId`.
 function reorderItems(fromId, toId, after) {
@@ -1258,11 +1278,22 @@ function hasFiles(e) {
 // accepts the drop on any unlocked screen and imports the files, and the
 // per-element handlers (grid / gallery host) call into the same guarded path
 // so a single drop can never import twice (the __vaultImportHandled flag).
+function setDropOverlay(on) {
+  const el = $('dropOverlay');
+  if (el) {
+    el.classList.toggle('hidden', !on);
+    el.setAttribute('aria-hidden', String(!on));
+  }
+  if (document.body) document.body.classList.toggle('dropping', !!on);
+}
+
 function handleImportDrop(e) {
   if (e.__vaultImportHandled) return;
   if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
   if (!hasFiles(e)) return;
   e.__vaultImportHandled = true;
+  dragDepth = 0;
+  setDropOverlay(false);
   // ALWAYS stop the navigation (even locked): a file drop must never turn the
   // window into a blank file:// page. Import only happens when unlocked.
   e.preventDefault();
@@ -1271,13 +1302,29 @@ function handleImportDrop(e) {
 }
 
 function wireWindowDrop() {
+  window.addEventListener('dragenter', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth++;
+    if (state.unlocked) setDropOverlay(true);
+  });
   window.addEventListener('dragover', (e) => {
     if (hasFiles(e)) {
       e.preventDefault(); // accept the drop everywhere (blocks Electron file navigation)
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      if (state.unlocked) setDropOverlay(true);
     }
   });
-  window.addEventListener('drop', handleImportDrop);
+  window.addEventListener('dragleave', () => {
+    if (!dragDepth) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) setDropOverlay(false);
+  });
+  window.addEventListener('drop', (e) => {
+    dragDepth = 0;
+    setDropOverlay(false);
+    handleImportDrop(e);
+  });
 }
 
 function wireReorder() {
@@ -1454,6 +1501,13 @@ async function ensureSecretsCache() {
     if (!state.secretsCache.has(r.id)) await decryptSecret(r);
   }
 }
+function setSecretCategory(cat) {
+  document.querySelectorAll('#secretsCategoryPills .vault-pill').forEach((b) => {
+    const on = b.dataset.cat === cat;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
 function clearSecretsForm() {
   editingSecretId = null;
   const s = $('secretsLabel'); if (s) s.value = '';
@@ -1461,7 +1515,7 @@ function clearSecretsForm() {
   const p = $('secretsSecret'); if (p) { p.value = ''; p.type = 'password'; }
   const url = $('secretsUrl'); if (url) url.value = '';
   const notes = $('secretsNotes'); if (notes) notes.value = '';
-  document.querySelectorAll('#secretsCategoryPills .vault-pill').forEach((b) => b.classList.toggle('on', b.dataset.cat === 'login'));
+  setSecretCategory('login');
   const save = $('secretsSaveBtn'); if (save) save.textContent = 'save secret';
   setHidden('secretsCancelBtn', true);
 }
@@ -1472,6 +1526,8 @@ function secretsCategoryChoice() {
 async function saveSecret() {
   const session = state.sessionId;
   if (!state.unlocked || !state.dek) return;
+  const btn = $('secretsSaveBtn');
+  if (btn && btn.disabled) return;
   const label = ($('secretsLabel').value || '').trim();
   const category = secretsCategoryChoice();
   const username = ($('secretsUsername').value || '').trim();
@@ -1480,24 +1536,33 @@ async function saveSecret() {
   const notes = ($('secretsNotes').value || '').trim();
   if (!label) { toast('label is required'); $('secretsLabel').focus(); return; }
   if (!secret && category !== 'note') { toast('secret is required'); $('secretsSecret').focus(); return; }
-  const payload = JSON.stringify({ label, category, username, secret, url, notes, updatedAt: Date.now() });
-  const bytes = new TextEncoder().encode(payload);
-  const rec = await encryptFile('secret', SECRET_MIME, label, bytes);
-  if (!sessionActive(session) || !state.dek) return;
-  if (editingSecretId) {
-    // replace existing record — only now that the replacement exists
-    state.items = state.items.filter((r) => r.id !== editingSecretId);
-    state.secretsCache.delete(editingSecretId);
+  const wasEditing = editingSecretId;
+  const updatedAt = Date.now();
+  const payload = JSON.stringify({ label, category, username, secret, url, notes, updatedAt });
+  setBusy(btn, true);
+  try {
+    const bytes = new TextEncoder().encode(payload);
+    const rec = await encryptFile('secret', SECRET_MIME, label, bytes);
+    if (!sessionActive(session) || !state.dek) return;
+    if (wasEditing) {
+      // replace existing record — only now that the replacement exists
+      state.items = state.items.filter((r) => r.id !== wasEditing);
+      state.secretsCache.delete(wasEditing);
+    }
+    // keep kind consistent for filtering
+    rec.kind = 'secret';
+    state.items.push(rec);
+    state.secretsCache.set(rec.id, { label, category, username, secret, url, notes, updatedAt });
+    await saveVault();
+    if (!sessionActive(session)) return;
+    clearSecretsForm();
+    await renderSecrets();
+    toast(wasEditing ? 'secret updated' : 'secret saved');
+  } catch (err) {
+    toast("couldn't save the secret");
+  } finally {
+    setBusy(btn, false);
   }
-  // keep kind consistent for filtering
-  rec.kind = 'secret';
-  state.items.push(rec);
-  state.secretsCache.set(rec.id, { label, category, username, secret, url, notes, updatedAt: Date.now() });
-  await saveVault();
-  if (!sessionActive(session)) return;
-  clearSecretsForm();
-  await renderSecrets();
-  toast(editingSecretId ? 'secret updated' : 'secret saved');
 }
 async function deleteSecret(id) {
   state.items = state.items.filter((r) => r.id !== id);
@@ -1513,6 +1578,68 @@ function copyWithClear(text, label) {
   window.vaultAPI.copySecret(text).then(() => {
     toast(label + ' copied — paste clears in 30s; Windows history may retain it');
   }).catch(() => toast("couldn't copy"));
+}
+
+// ---- offline secret generator (WebCrypto randomness, never leaves the app) ----
+function secureRandomInt(max) {
+  const c = (typeof window !== 'undefined' && window.crypto) || (typeof crypto !== 'undefined' ? crypto : null);
+  if (!c || typeof c.getRandomValues !== 'function' || !(max > 0)) return null;
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  for (let tries = 0; tries < 64; tries++) {
+    c.getRandomValues(buf);
+    if (buf[0] < limit) return buf[0] % max;
+  }
+  return null;
+}
+function secretGenOptions() {
+  const upper = $('secretGenUpper'); const digits = $('secretGenDigits'); const symbols = $('secretGenSymbols');
+  return { upper: !!(upper && upper.checked), digits: !!(digits && digits.checked), symbols: !!(symbols && symbols.checked) };
+}
+function secretGenCharsets() {
+  const opts = secretGenOptions();
+  const sets = ['abcdefghijklmnopqrstuvwxyz'];
+  if (opts.upper) sets.push('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+  if (opts.digits) sets.push('0123456789');
+  if (opts.symbols) sets.push('!@#$%^&*()-_=+[]{};:,.?/');
+  return sets;
+}
+function secretGenLength() {
+  const inp = $('secretGenLen');
+  const raw = parseInt(inp && inp.value, 10);
+  return Number.isFinite(raw) ? Math.max(8, Math.min(64, raw)) : 20;
+}
+function renderSecretGenEstimate() {
+  const len = secretGenLength();
+  const lenVal = $('secretGenLenVal'); if (lenVal) lenVal.textContent = String(len);
+  const alphabet = secretGenCharsets().join('').length;
+  const bits = alphabet > 1 ? Math.round(len * Math.log2(alphabet)) : 0;
+  const ent = $('secretGenEntropy'); if (ent) ent.textContent = `length ${len} · about ${bits} bits`;
+}
+function generateSecret() {
+  const sets = secretGenCharsets();
+  const len = secretGenLength();
+  const alphabet = sets.join('');
+  if (!alphabet.length) { toast('pick at least one character set'); return; }
+  const chars = [];
+  for (const set of sets) {
+    const idx = secureRandomInt(set.length);
+    if (idx == null) { toast('secure randomness is unavailable on this device'); return; }
+    chars.push(set[idx]);
+  }
+  while (chars.length < len) {
+    const idx = secureRandomInt(alphabet.length);
+    if (idx == null) { toast('secure randomness is unavailable on this device'); return; }
+    chars.push(alphabet[idx]);
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = secureRandomInt(i + 1);
+    if (j == null) { toast('secure randomness is unavailable on this device'); return; }
+    const tmp = chars[i]; chars[i] = chars[j]; chars[j] = tmp;
+  }
+  const field = $('secretsSecret');
+  if (field) { field.value = chars.slice(0, len).join(''); field.type = 'text'; }
+  toast('secret generated — shown in the secret field');
 }
 async function renderSecrets() {
   const session = state.sessionId;
@@ -1544,11 +1671,30 @@ async function renderSecrets() {
   if (countEl) countEl.textContent = rows.length ? rows.length + ' secret' + (rows.length === 1 ? '' : 's') : '';
   if (count2) { count2.textContent = rows.length ? rows.length + ' of ' + recs.length : ''; setHidden('secretsCount', !q && cat === 'all'); }
   if (!rows.length) {
+    const wrap = document.createElement('div');
+    wrap.className = 'empty-state secrets-empty-state';
+    const art = document.createElement('pre');
+    art.className = 'empty-ascii';
+    art.setAttribute('aria-hidden', 'true');
+    art.textContent = [
+      '      .--------.',
+      '     /          \\',
+      '    /  .------.  \\',
+      '   |  |  .--.  |  |',
+      '   |  |  |oo|  |  |',
+      "   |  |  '--'  |  |",
+      '   |  |        |  |',
+      "   |  '--------'  |",
+      '    \\            /',
+      "     '----------'",
+    ].join('\n');
     const empty = document.createElement('p');
     empty.className = 'secrets-empty';
     if (q || cat !== 'all') empty.textContent = 'nothing matches.';
     else empty.textContent = recs.length ? 'nothing matches.' : 'no secrets yet. add one above.';
-    list.appendChild(empty);
+    wrap.appendChild(art);
+    wrap.appendChild(empty);
+    list.appendChild(wrap);
     return;
   }
   for (const { rec, val } of rows) {
@@ -1585,7 +1731,7 @@ async function renderSecrets() {
     editBtn.addEventListener('click', () => {
       editingSecretId = rec.id;
       $('secretsLabel').value = val.label;
-      document.querySelectorAll('#secretsCategoryPills .vault-pill').forEach((b) => b.classList.toggle('on', b.dataset.cat === val.category));
+      setSecretCategory(val.category);
       $('secretsUsername').value = val.username;
       $('secretsSecret').value = val.secret;
       $('secretsUrl').value = val.url;
@@ -1648,19 +1794,20 @@ async function getLifeData() {
 }
 async function saveLifeData(dob, expectancy) {
   const session = state.sessionId;
-  if (!state.unlocked || !state.dek) return;
+  if (!state.unlocked || !state.dek) return false;
   const exp = Math.max(1, Math.min(130, parseInt(expectancy, 10) || 90));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) { toast('pick a valid date of birth'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) { toast('pick a valid date of birth'); return false; }
   const payload = JSON.stringify({ dob, expectancy: exp });
   const bytes = new TextEncoder().encode(payload);
-  if (state.lifeCache && state.lifeCache.dob === dob && state.lifeCache.expectancy === exp) return;
+  if (state.lifeCache && state.lifeCache.dob === dob && state.lifeCache.expectancy === exp) return true;
   const rec = await encryptFile('life', LIFE_MIME, LIFE_NAME, bytes);
-  if (!sessionActive(session) || !state.dek) return;
+  if (!sessionActive(session) || !state.dek) return false;
   state.items = state.items.filter((r) => r.kind !== 'life');
   rec.kind = 'life';
   state.items.push(rec);
   state.lifeCache = { dob, expectancy: exp };
   await saveVault();
+  return true;
 }
 async function clearLifeData() {
   state.items = state.items.filter((r) => r.kind !== 'life');
@@ -1773,7 +1920,9 @@ function pgGridPrefs() {
 function renderGalleryPills() {
   const choice = galleryStyleChoice();
   document.querySelectorAll('#galleryStylePills .vault-pill').forEach((p) => {
-    p.classList.toggle('on', p.dataset.gallery === choice);
+    const on = p.dataset.gallery === choice;
+    p.classList.toggle('on', on);
+    p.setAttribute('aria-pressed', String(on));
   });
   const cfg = document.getElementById('pgGridSettings');
   if (cfg) cfg.classList.toggle('hidden', !(choice === 'phantom-v2' && pgAdvancedOpen()));
@@ -2004,18 +2153,33 @@ async function populateGallery() {
 }
 
 function toggleGallery() {
-  state.galleryMode = !state.galleryMode;
-  if ($('galleryToggleBtn')) $('galleryToggleBtn').classList.toggle('on', state.galleryMode);
-  document.body.classList.toggle('gallery-mode', state.galleryMode);
-  setHidden('grid', state.galleryMode);
-  setHidden('phantomGallery', !state.galleryMode);
-  updateFileResults(visibleFiles().length);
-  if ($('galleryExitBtn')) setHidden('galleryExitBtn', !state.galleryMode);
-  if (state.galleryMode) {
+  if (!state.galleryMode) {
+    state.galleryMode = true;
+    if ($('galleryToggleBtn')) {
+      $('galleryToggleBtn').classList.add('on');
+      $('galleryToggleBtn').setAttribute('aria-pressed', 'true');
+    }
+    document.body.classList.add('gallery-mode');
+    setHidden('grid', true);
+    setHidden('phantomGallery', false);
+    updateFileResults(visibleFiles().length);
+    if ($('galleryExitBtn')) setHidden('galleryExitBtn', false);
     ensureGalleryController();
     populateGallery();
   } else {
+    state.galleryMode = false;
+    galleryHydrateSeq++;
+    if ($('galleryToggleBtn')) {
+      $('galleryToggleBtn').classList.remove('on');
+      $('galleryToggleBtn').setAttribute('aria-pressed', 'false');
+    }
+    document.body.classList.remove('gallery-mode');
+    setHidden('grid', false);
+    setHidden('phantomGallery', true);
+    updateFileResults(visibleFiles().length);
+    if ($('galleryExitBtn')) setHidden('galleryExitBtn', true);
     hideGalleryProgress();
+    destroyGallery();
   }
 }
 
@@ -2025,6 +2189,28 @@ function toggleGallery() {
 // ever touches disk in plaintext.
 const JOURNAL_MIME = 'application/x-vault-journal';
 let journalEditKey = null; // the day currently open in the editor (a date key)
+const JOURNAL_PROMPTS = [
+  'what stayed with you from today?',
+  'what did you notice that you usually walk past?',
+  'what is one thing you want to remember about today?',
+  'what felt heavier than it needed to?',
+  'who or what made today easier?',
+  'what are you looking forward to tomorrow?',
+  'what did you say no to, and how did it feel?',
+  'what small thing went right?',
+  'what would you tell yourself a year from now about today?',
+  'what do you want to let go of before sleep?',
+  'what are you quietly proud of?',
+  'what does your body need tonight?',
+];
+let journalPromptIndex = 0;
+function renderJournalPrompt(step = 0) {
+  const el = $('journalPrompt');
+  if (!el || !JOURNAL_PROMPTS.length) return;
+  const n = JOURNAL_PROMPTS.length;
+  journalPromptIndex = ((journalPromptIndex + step) % n + n) % n;
+  el.textContent = JOURNAL_PROMPTS[journalPromptIndex];
+}
 
 function journalRecordForYear(year) {
   return state.items.find((r) => r.kind === 'journal' && r.year === year);
@@ -2090,15 +2276,45 @@ function prettyDay(key) {
 
 // Export the visible year as a markdown document — the "your words are never
 // locked in" guarantee. Same save-dialog + write path as item export.
+async function saveCurrentJournalEntry() {
+  const btn = $('journalSaveBtn');
+  const key = journalEditKey || todayKey();
+  const year = yearKey(key);
+  const mood = document.querySelector('#journalMoodRow .journal-mood.on')?.dataset.mood || '';
+  setBusy(btn, true);
+  try {
+    await saveJournalEntry(year, key, $('journalEntry').value, mood);
+    toast('saved');
+    await renderJournal();
+  } catch (err) {
+    toast("couldn't save the entry");
+  } finally {
+    setBusy(btn, false);
+  }
+}
+
 async function handleJournalExport() {
   if (!state.unlocked || state.journalYear == null) return;
+  const api = window.vaultAPI;
+  if (!api || typeof api.saveFileAs !== 'function' || typeof api.writeFile !== 'function') {
+    toast('export is only available in the desktop app');
+    return;
+  }
+  const btn = $('journalExportBtn');
   const year = state.journalYear;
-  const blob = await journalForYear(year);
-  const md = exportYearMarkdown(blob, prettyDay);
-  const dst = await window.vaultAPI.saveFileAs(`${year}.md`);
-  if (!dst) return;
-  await window.vaultAPI.writeFile(dst, new TextEncoder().encode(md));
-  toast(`exported ${year}.md`);
+  setBusy(btn, true);
+  try {
+    const blob = await journalForYear(year);
+    const md = exportYearMarkdown(blob, prettyDay);
+    const dst = await api.saveFileAs(`${year}.md`);
+    if (!dst) return;
+    await api.writeFile(dst, new TextEncoder().encode(md));
+    toast(`exported ${year}.md`);
+  } catch (err) {
+    toast("couldn't export the journal");
+  } finally {
+    setBusy(btn, false);
+  }
 }
 
 // Journal moods are stored as semantic keys ("growing", "sunny", ...). Older
@@ -2125,7 +2341,9 @@ function moodIcon(mood) {
 function setMoodSelection(mood) {
   const key = moodKey(mood);
   document.querySelectorAll('#journalMoodRow .journal-mood').forEach((b) => {
-    b.classList.toggle('on', key !== '' && b.dataset.mood === key);
+    const on = key !== '' && b.dataset.mood === key;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
   });
 }
 
@@ -2204,12 +2422,30 @@ function renderEntryList(blob, matches) {
   const keys = (matches && matches.length ? matches : sortedDayKeys(blob)).slice().reverse();
   $('journalEntryCount').textContent = keys.length ? `${keys.length} entr${keys.length === 1 ? 'y' : 'ies'}` : '';
   if (!keys.length) {
+    const wrap = document.createElement('div');
+    wrap.className = 'empty-state journal-empty-state';
+    const art = document.createElement('pre');
+    art.className = 'empty-ascii';
+    art.setAttribute('aria-hidden', 'true');
+    art.textContent = [
+      '    .--------.',
+      '    |  .--.  |',
+      '    |  |  |  |',
+      "    |  '--'  |",
+      '    |  .--.  |',
+      '    |  |  |  |',
+      "    |  '--'  |",
+      '    |  ~~~~  |',
+      "    '--------'",
+    ].join('\n');
     const empty = document.createElement('p');
     empty.className = 'journal-empty';
     empty.textContent = matches && matches.length === 0
       ? "nothing matches that search."
       : 'no entries yet this year. the first line of today is waiting.';
-    list.appendChild(empty);
+    wrap.appendChild(art);
+    wrap.appendChild(empty);
+    list.appendChild(wrap);
     return;
   }
   for (const key of keys) {
@@ -2498,7 +2734,25 @@ function placeSecretsSegs() {
   const cur = wrap.querySelector('.v-tab[aria-selected="true"]');
   if (cur) secretsFilterSeg.place(cur, false);
 }
+function clearJournalSearch(blur) {
+  const input = $('journalSearchInput');
+  if (input) input.value = '';
+  const row = $('journalSearchRow');
+  if (row) row.classList.remove('has-query');
+  if (blur && input && typeof input.blur === 'function') input.blur();
+  applyJournalSearch();
+}
+function clearSecretsSearch(blur) {
+  state.secretsQuery = '';
+  const input = $('secretsSearchInput');
+  if (input) input.value = '';
+  const row = $('secretsSearchRow');
+  if (row) row.classList.remove('has-query');
+  if (blur && input && typeof input.blur === 'function') input.blur();
+  renderSecrets();
+}
 function showJournalTab() {
+  if (state.galleryMode) toggleGallery();
   state.journalTab = true;
   state.secretsTab = false;
   setTabsSelected();
@@ -2525,6 +2779,7 @@ function showVaultTab() {
 }
 
 function showSecretsTab() {
+  if (state.galleryMode) toggleGallery();
   state.secretsTab = true;
   state.journalTab = false;
   setTabsSelected();
@@ -2977,24 +3232,32 @@ async function openItem(id, dir) {
 // at the user's explicit request (save dialog)
 async function handleExport() {
   if (!state.unlocked || !currentItemId) return;
+  const api = window.vaultAPI;
+  if (!api || typeof api.saveFileAs !== 'function' || typeof api.writeFile !== 'function') {
+    toast('export is only available in the desktop app');
+    return;
+  }
   const rec = vaultItems().find((r) => r.id === currentItemId);
   if (!rec) return;
   const session = state.sessionId;
   const view = viewerSeq;
   const alive = () => sessionActive(session) && view === viewerSeq && currentItemId === rec.id;
+  const btn = $('itemExportBtn');
   let plain;
+  setBusy(btn, true);
   try {
     const itemKey = await unwrapItemKey(state.dek, rec);
     const name = await decText(itemKey, { iv: rec.nameIv, data: rec.name });
     plain = await decryptRecord(itemKey, rec, alive);
     if (!alive()) return;
-    const dst = await window.vaultAPI.saveFileAs(name || 'export');
+    const dst = await api.saveFileAs(name || 'export');
     if (!dst || !alive()) return;
-    await window.vaultAPI.writeFile(dst, plain);
+    await api.writeFile(dst, plain);
     toast('exported a copy');
   } catch (err) {
     toast("couldn't export. it may be damaged.");
   } finally {
+    setBusy(btn, false);
     vaultWipeRaw(plain);
   }
 }
@@ -3030,6 +3293,8 @@ async function handleChangePass(e) {
   e.preventDefault();
   setErr('changeErr', '');
   setOk('changeOk', '');
+  const btn = $('changePassBtn');
+  if (btn && btn.disabled) return;
   const cur = $('changeCur').value;
   const n1 = $('changeNew').value;
   const n2 = $('changeNew2').value;
@@ -3042,38 +3307,64 @@ async function handleChangePass(e) {
     setErr('changeErr', "the two passphrases don't match");
     return;
   }
-  const r = await changePass(state.manifest, cur, n1, seed);
-  if (!r.ok) {
-    setErr('changeErr', r.err);
+  if (!state.manifest) {
+    setErr('changeErr', 'unlock a vault before changing its passphrase.');
     return;
   }
-  state.manifest = r.manifest;
-  await saveVault();
-  $('changeCur').value = $('changeNew').value = $('changeNew2').value = $('changeSeed').value = '';
-  setOk('changeOk', 'passphrase changed. your recovery words still work.');
+  setBusy(btn, true);
+  try {
+    const r = await changePass(state.manifest, cur, n1, seed);
+    if (!r.ok) {
+      setErr('changeErr', r.err);
+      return;
+    }
+    state.manifest = r.manifest;
+    await saveVault();
+    $('changeCur').value = $('changeNew').value = $('changeNew2').value = $('changeSeed').value = '';
+    setOk('changeOk', 'passphrase changed. your recovery words still work.');
+  } catch (err) {
+    setErr('changeErr', "couldn't save the new passphrase.");
+  } finally {
+    setBusy(btn, false);
+  }
 }
 
 async function handleRotate(e) {
   e.preventDefault();
   setErr('rotateErr', '');
-  const pass = $('rotatePass').value;
-  // rotate on a copy — the live manifest swaps only on explicit confirm,
-  // so a crash or lock before saving leaves the old words working
-  const r = await rotateSeed(JSON.parse(JSON.stringify(state.manifest)), pass);
-  if (!r.ok) {
-    setErr('rotateErr', r.err);
+  const btn = $('rotateBtn');
+  if (btn && btn.disabled) return;
+  if (!state.manifest) {
+    setErr('rotateErr', 'unlock a vault before making new recovery words.');
     return;
   }
-  state.rotateStaged = { manifest: r.manifest, phrase: r.phrase };
-  state.rotatePhrase = r.phrase;
-  $('rotatePass').value = '';
-  showSeed(r.phrase, true);
+  const pass = $('rotatePass').value;
+  setBusy(btn, true);
+  try {
+    // rotate on a copy — the live manifest swaps only on explicit confirm,
+    // so a crash or lock before saving leaves the old words working
+    const r = await rotateSeed(JSON.parse(JSON.stringify(state.manifest)), pass);
+    if (!r.ok) {
+      setErr('rotateErr', r.err);
+      return;
+    }
+    state.rotateStaged = { manifest: r.manifest, phrase: r.phrase };
+    state.rotatePhrase = r.phrase;
+    $('rotatePass').value = '';
+    showSeed(r.phrase, true);
+  } catch (err) {
+    setErr('rotateErr', "couldn't make new recovery words.");
+  } finally {
+    setBusy(btn, false);
+  }
 }
 
 function renderIdlePills() {
   const min = idleMin();
   document.querySelectorAll('#idlePills .vault-pill').forEach((p) => {
-    p.classList.toggle('on', parseInt(p.dataset.min, 10) === min);
+    const on = parseInt(p.dataset.min, 10) === min;
+    p.classList.toggle('on', on);
+    p.setAttribute('aria-pressed', String(on));
   });
 }
 
@@ -3102,7 +3393,9 @@ function renderBgPills() {
   const choice = bgChoice();
   const custom = bgCustom();
   document.querySelectorAll('#bgPills .vault-pill').forEach((p) => {
-    p.classList.toggle('on', p.dataset.bg === choice);
+    const on = p.dataset.bg === choice;
+    p.classList.toggle('on', on);
+    p.setAttribute('aria-pressed', String(on));
   });
   const row = $('bgCustom');
   if (row) row.hidden = !custom;
@@ -3169,12 +3462,24 @@ function applyTheme(theme) {
   // to html rather than body, so styling body alone leaves that edge mauve.
   document.body.classList.toggle('theme-mono', mono);
   document.documentElement.classList.toggle('theme-mono', mono);
+  refreshPrints();
+  bgCtrl?.refresh?.();
+}
+
+function setTheme(theme) {
+  const choice = theme === 'cream' ? 'cream' : 'mono';
+  try { localStorage.setItem(LS_THEME, choice); } catch {}
+  applyTheme(choice);
+  renderThemePills();
+  toast(choice === 'mono' ? 'theme: mono' : 'theme: cream');
 }
 
 function renderThemePills() {
   const choice = themeChoice();
   document.querySelectorAll('#themePills .vault-pill').forEach((p) => {
-    p.classList.toggle('on', p.dataset.theme === choice);
+    const on = p.dataset.theme === choice;
+    p.classList.toggle('on', on);
+    p.setAttribute('aria-pressed', String(on));
   });
 }
 
@@ -3191,7 +3496,9 @@ function applyFont(font) {
 function renderFontPills() {
   const choice = fontChoice();
   document.querySelectorAll('#fontPills .vault-pill').forEach((p) => {
-    p.classList.toggle('on', p.dataset.font === choice);
+    const on = p.dataset.font === choice;
+    p.classList.toggle('on', on);
+    p.setAttribute('aria-pressed', String(on));
   });
 }
 
@@ -3316,6 +3623,130 @@ function initWindowControls() {
   wc.onFocus((f) => document.body.classList.toggle('win-inactive', !f));
 }
 
+// ---- command palette (Ctrl+P) — jump to a file or run an action ----
+let paletteOpen = false;
+let paletteItems = [];
+let paletteIndex = 0;
+let paletteReturnFocus = null;
+
+function paletteActionList() {
+  return [
+    { id: 'tab-vault', label: 'go to vault', hint: 'tab', run: showVaultTab },
+    { id: 'tab-journal', label: 'go to journal', hint: 'tab', run: showJournalTab },
+    { id: 'tab-secrets', label: 'go to secrets', hint: 'tab', run: showSecretsTab },
+    { id: 'add-files', label: 'add files', hint: 'Ctrl+I', run: () => runAction('add-files') },
+    { id: 'gallery', label: 'toggle gallery', hint: 'g', run: () => runAction('gallery') },
+    { id: 'search', label: 'search files', hint: 'Ctrl+K', run: focusSearch },
+    { id: 'write', label: "write today's journal entry", hint: 'Ctrl+N', run: focusJournalEntry },
+    { id: 'settings', label: 'settings', hint: 'Ctrl+,', run: openSettings },
+    { id: 'theme', label: 'toggle theme (cream / mono)', hint: 'theme', run: () => setTheme(themeChoice() === 'mono' ? 'cream' : 'mono') },
+    { id: 'help', label: 'keyboard shortcuts', hint: 'Ctrl+/', run: showHelp },
+    { id: 'lock', label: 'lock vault', hint: 'Ctrl+L', run: () => lock() },
+  ];
+}
+function paletteResults(query) {
+  const q = query.trim().toLowerCase();
+  const actions = paletteActionList()
+    .filter((a) => !q || a.label.toLowerCase().includes(q))
+    .map((a) => ({ type: 'action', id: a.id, title: a.label, meta: a.hint, run: a.run }));
+  const files = vaultItems()
+    .map((rec) => ({ rec, name: state.nameCache.get(rec.id) || '' }))
+    .filter(({ name }) => name && (!q || name.toLowerCase().includes(q)))
+    .slice(0, 8)
+    .map(({ rec, name }) => ({ type: 'file', id: rec.id, title: name, meta: rec.kind || 'file', run: () => openItem(rec.id) }));
+  return q ? files.concat(actions) : actions.concat(files);
+}
+function renderPalette() {
+  const list = $('paletteList');
+  if (!list) return;
+  const input = $('paletteInput');
+  const q = input && typeof input.value === 'string' ? input.value : '';
+  paletteItems = paletteResults(q);
+  if (paletteIndex >= paletteItems.length) paletteIndex = 0;
+  if (paletteIndex < 0) paletteIndex = Math.max(0, paletteItems.length - 1);
+  list.textContent = '';
+  if (!paletteItems.length) {
+    const empty = document.createElement('p');
+    empty.className = 'palette-empty';
+    empty.textContent = 'no matching files or actions';
+    list.appendChild(empty);
+  } else {
+    paletteItems.forEach((item, i) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'palette-row' + (i === paletteIndex ? ' on' : '');
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(i === paletteIndex));
+      row.dataset.index = String(i);
+      const title = document.createElement('span');
+      title.className = 'palette-row-title';
+      title.textContent = item.title;
+      const meta = document.createElement('span');
+      meta.className = 'palette-row-meta';
+      meta.textContent = item.type === 'file' ? (item.meta || 'file') : (item.meta || '');
+      row.appendChild(title);
+      row.appendChild(meta);
+      list.appendChild(row);
+    });
+  }
+  const foot = $('paletteFoot');
+  if (foot) foot.textContent = paletteItems.length ? 'up/down move · enter run · esc close' : 'esc close';
+  if (input && input.setAttribute) input.setAttribute('aria-expanded', 'true');
+}
+function setPaletteIndex(i) {
+  if (!paletteItems.length) return;
+  paletteIndex = ((i % paletteItems.length) + paletteItems.length) % paletteItems.length;
+  const list = $('paletteList');
+  if (!list || !list.children) return;
+  Array.from(list.children).forEach((row, idx) => {
+    const on = idx === paletteIndex;
+    row.classList.toggle('on', on);
+    row.setAttribute('aria-selected', String(on));
+  });
+  const on = list.children[paletteIndex];
+  if (on && typeof on.scrollIntoView === 'function') on.scrollIntoView({ block: 'nearest' });
+}
+function runPaletteItem(item) {
+  if (!item) return;
+  closePalette(false);
+  if (typeof item.run === 'function') item.run();
+}
+function openPalette() {
+  if (!state.unlocked) return;
+  const el = $('commandPalette');
+  if (!el) return;
+  const ae = document.activeElement;
+  paletteReturnFocus = ae && typeof ae.focus === 'function' ? ae : null;
+  paletteOpen = true;
+  paletteIndex = 0;
+  el.classList.remove('hidden');
+  el.setAttribute('aria-hidden', 'false');
+  const input = $('paletteInput');
+  if (input) {
+    input.value = '';
+    if (input.setAttribute) input.setAttribute('aria-expanded', 'true');
+  }
+  renderPalette();
+  ensureNames().then(() => { if (paletteOpen) renderPalette(); }).catch(() => {});
+  if (input && typeof input.focus === 'function') requestAnimationFrame(() => { if (paletteOpen && input.focus) input.focus(); });
+}
+function closePalette(restoreFocus) {
+  const el = $('commandPalette');
+  const was = paletteOpen;
+  paletteOpen = false;
+  paletteItems = [];
+  paletteIndex = 0;
+  if (el) {
+    el.classList.add('hidden');
+    el.setAttribute('aria-hidden', 'true');
+  }
+  const target = paletteReturnFocus;
+  paletteReturnFocus = null;
+  if (was && restoreFocus && target && typeof target.focus === 'function') {
+    try { target.focus(); } catch {}
+  }
+}
+
 // ---- wiring ----
 function wire() {
   initWindowControls();
@@ -3323,8 +3754,8 @@ function wire() {
   wireReorder();
   wireWindowDrop(); // file drops land anywhere on the window, not just the grid
   $('sceneNext').addEventListener('click', () => bgCtrl?.shuffle?.());
-  observePrint($('emptyPrint'));
-  observePrint($('viewerPrint'));
+  observePrint($('emptyPrint'), 0);
+  observePrint($('viewerPrint'), 1);
   $('browseFiles').addEventListener('click', () => runAction('add-files'));
   $('fileType').addEventListener('change', renderGrid);
   $('fileSort').addEventListener('change', renderGrid);
@@ -3373,6 +3804,32 @@ function wire() {
   });
   // sidebar tray — delegated click (toggle + actions)
   $('helpBtn').addEventListener('click', showHelp);
+  const paletteBtn = $('paletteBtn');
+  if (paletteBtn) paletteBtn.addEventListener('click', openPalette);
+  const paletteBackdrop = $('commandPalette');
+  if (paletteBackdrop) paletteBackdrop.addEventListener('mousedown', (e) => {
+    if (e.target === paletteBackdrop) closePalette(true);
+  });
+  const paletteInput = $('paletteInput');
+  if (paletteInput) paletteInput.addEventListener('input', () => {
+    paletteIndex = 0;
+    renderPalette();
+  });
+  const paletteListEl = $('paletteList');
+  if (paletteListEl) {
+    paletteListEl.addEventListener('click', (e) => {
+      const row = e.target.closest && e.target.closest('.palette-row');
+      if (!row) return;
+      const idx = parseInt(row.dataset.index, 10);
+      if (Number.isFinite(idx)) runPaletteItem(paletteItems[idx]);
+    });
+    paletteListEl.addEventListener('mousemove', (e) => {
+      const row = e.target.closest && e.target.closest('.palette-row');
+      if (!row) return;
+      const idx = parseInt(row.dataset.index, 10);
+      if (Number.isFinite(idx) && idx !== paletteIndex) setPaletteIndex(idx);
+    });
+  }
   const sidebarTray = $('sidebarTray');
   if (sidebarTray) {
     sidebarTray.addEventListener('click', (e) => {
@@ -3408,29 +3865,34 @@ function wire() {
     const btn = activeTabBtn();
     if (btn) btn.focus();
   });
-  $('journalSaveBtn').addEventListener('click', async () => {
-    const key = journalEditKey || todayKey();
-    const year = yearKey(key);
-    const mood = document.querySelector('#journalMoodRow .journal-mood.on')?.dataset.mood || '';
-    await saveJournalEntry(year, key, $('journalEntry').value, mood);
-    toast('saved');
-    await renderJournal();
-  });
+  $('journalSaveBtn').addEventListener('click', () => saveCurrentJournalEntry());
+  const promptNext = $('journalPromptNext');
+  if (promptNext) promptNext.addEventListener('click', () => renderJournalPrompt(1));
   // secrets wiring
   const ss = $('secretsSearchInput');
-  if (ss) ss.addEventListener('input', () => { state.secretsQuery = ss.value.trim().toLowerCase(); renderSecrets(); });
+  const ssRow = $('secretsSearchRow');
+  if (ss) ss.addEventListener('input', () => {
+    state.secretsQuery = ss.value.trim().toLowerCase();
+    if (ssRow) ssRow.classList.toggle('has-query', !!ss.value.trim());
+    renderSecrets();
+  });
   const ssc = $('secretsSearchClear');
-  if (ssc) ssc.addEventListener('click', () => { state.secretsQuery = ''; if (ss) ss.value = ''; renderSecrets(); });
+  if (ssc) ssc.addEventListener('click', () => clearSecretsSearch(false));
   secretsFilterSeg = wireSegBar('secretsFilterTabs', 'secretsFilterInd', (el) => {
     state.secretsFilter = (el && el.dataset.cat) || 'all';
     renderSecrets();
   });
   document.querySelectorAll('#secretsCategoryPills .vault-pill').forEach((b) => {
-    b.addEventListener('click', () => {
-      document.querySelectorAll('#secretsCategoryPills .vault-pill').forEach((p) => p.classList.remove('on'));
-      b.classList.add('on');
-    });
+    b.addEventListener('click', () => setSecretCategory(b.dataset.cat));
   });
+  const secGenLen = $('secretGenLen');
+  if (secGenLen) secGenLen.addEventListener('input', renderSecretGenEstimate);
+  ['secretGenUpper', 'secretGenDigits', 'secretGenSymbols'].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener('change', renderSecretGenEstimate);
+  });
+  const secGenBtn = $('secretGenBtn');
+  if (secGenBtn) secGenBtn.addEventListener('click', generateSecret);
   const secSave = $('secretsSaveBtn');
   if (secSave) secSave.addEventListener('click', () => saveSecret());
   const secCancel = $('secretsCancelBtn');
@@ -3457,11 +3919,14 @@ function wire() {
   document.querySelectorAll('#journalMoodRow .journal-mood').forEach((b) => {
     b.addEventListener('click', () => setMoodSelection(b.dataset.mood));
   });
-  $('journalSearchInput').addEventListener('input', debounce(applyJournalSearch, 150));
-  $('journalSearchClear').addEventListener('click', () => {
-    $('journalSearchInput').value = '';
-    applyJournalSearch();
+  const jSearchInput = $('journalSearchInput');
+  const jSearchRow = $('journalSearchRow');
+  const debouncedJournalSearch = debounce(applyJournalSearch, 150);
+  if (jSearchInput) jSearchInput.addEventListener('input', () => {
+    if (jSearchRow) jSearchRow.classList.toggle('has-query', !!jSearchInput.value.trim());
+    debouncedJournalSearch();
   });
+  $('journalSearchClear').addEventListener('click', () => clearJournalSearch(false));
   $('journalExportBtn').addEventListener('click', handleJournalExport);
   $('journalYearPrev').addEventListener('click', () => {
     state.journalYear = (state.journalYear || yearOf(new Date())) - 1;
@@ -3481,34 +3946,63 @@ function wire() {
   if (lifeViz) lifeViz.addEventListener('click', async () => {
     const dob = $('lifeDobIntro').value;
     if (!dob) { toast('enter a date of birth'); return; }
-    await saveLifeData(dob, 90);
-    toast('saved encrypted');
-    renderYearProgress();
+    setBusy(lifeViz, true);
+    try {
+      const ok = await saveLifeData(dob, 90);
+      if (ok) toast('saved encrypted');
+      await renderYearProgress();
+    } catch (err) {
+      toast("couldn't save the date");
+    } finally {
+      setBusy(lifeViz, false);
+    }
   });
   const lifeDob = $('lifeDobInput');
   if (lifeDob) lifeDob.addEventListener('change', async () => {
-    const cur = await getLifeData();
     if (!lifeDob.value) return;
-    await saveLifeData(lifeDob.value, (cur && cur.expectancy) || $('lifeExpectancyInput').value || 90);
-    renderYearProgress();
+    setBusy(lifeDob, true);
+    try {
+      const cur = await getLifeData();
+      if (!lifeDob.value) return;
+      const ok = await saveLifeData(lifeDob.value, (cur && cur.expectancy) || $('lifeExpectancyInput').value || 90);
+      if (ok) await renderYearProgress();
+    } catch (err) {
+      toast("couldn't save the date");
+    } finally {
+      setBusy(lifeDob, false);
+    }
   });
   const lifeExp = $('lifeExpectancyInput');
   if (lifeExp) lifeExp.addEventListener('change', async () => {
-    const cur = await getLifeData();
-    if (!cur) return;
-    const n = Math.max(1, Math.min(130, parseInt(lifeExp.value || '0', 10) || 90));
-    lifeExp.value = String(n);
-    await saveLifeData(cur.dob, n);
-    renderYearProgress();
+    setBusy(lifeExp, true);
+    try {
+      const cur = await getLifeData();
+      if (!cur) { renderYearProgress(); return; }
+      const n = Math.max(1, Math.min(130, parseInt(lifeExp.value || '0', 10) || 90));
+      lifeExp.value = String(n);
+      const ok = await saveLifeData(cur.dob, n);
+      if (ok) await renderYearProgress();
+    } catch (err) {
+      toast("couldn't save the expectation");
+    } finally {
+      setBusy(lifeExp, false);
+    }
   });
   const lifeClear = $('lifeClearBtn');
   if (lifeClear) lifeClear.addEventListener('click', async () => {
     if (!confirm('remove date of birth from this vault?')) return;
-    await clearLifeData();
-    if ($('lifeDobInput')) $('lifeDobInput').value = '';
-    if ($('lifeExpectancyInput')) $('lifeExpectancyInput').value = '90';
-    toast('removed');
-    renderYearProgress();
+    setBusy(lifeClear, true);
+    try {
+      await clearLifeData();
+      if ($('lifeDobInput')) $('lifeDobInput').value = '';
+      if ($('lifeExpectancyInput')) $('lifeExpectancyInput').value = '90';
+      toast('removed');
+      await renderYearProgress();
+    } catch (err) {
+      toast("couldn't remove the date");
+    } finally {
+      setBusy(lifeClear, false);
+    }
   });
   $('photoInput').addEventListener('change', (e) => {
     handleFiles([...e.target.files]);
@@ -3615,12 +4109,7 @@ function wire() {
     toast(on ? 'originals: offer delete after import' : 'originals: keep');
   });
   document.querySelectorAll('#themePills .vault-pill').forEach((p) => {
-    p.addEventListener('click', () => {
-      localStorage.setItem(LS_THEME, p.dataset.theme);
-      applyTheme(p.dataset.theme);
-      renderThemePills();
-      toast(p.dataset.theme === 'mono' ? 'theme: mono' : 'theme: cream');
-    });
+    p.addEventListener('click', () => setTheme(p.dataset.theme));
   });
   document.querySelectorAll('#fontPills .vault-pill').forEach((p) => {
     p.addEventListener('click', () => {
@@ -3748,18 +4237,29 @@ function wire() {
     try { localStorage.setItem(LS_PGADV, pgAdvancedOpen() ? '0' : '1'); } catch {}
     renderGalleryPills();
   });
-  $('vaultPathLine').addEventListener('click', () => window.vaultAPI.reveal(state.path));
-  $('revealBtn').addEventListener('click', () => window.vaultAPI.reveal(state.path));
-  $('backupBtn').addEventListener('click', async () => {
+  const pathLineBtn = $('vaultPathLine');
+  if (pathLineBtn) pathLineBtn.addEventListener('click', revealVaultFile);
+  const revealBtnEl = $('revealBtn');
+  if (revealBtnEl) revealBtnEl.addEventListener('click', revealVaultFile);
+  const backupBtnEl = $('backupBtn');
+  if (backupBtnEl) backupBtnEl.addEventListener('click', async () => {
     setOk('backupOk', '');
-    const dst = await window.vaultAPI.saveCopyAs('my-vault-backup.cvault');
-    if (!dst) return;
+    const api = window.vaultAPI;
+    if (!api || typeof api.saveCopyAs !== 'function' || typeof api.copyFile !== 'function') {
+      toast('backup is only available in the desktop app');
+      return;
+    }
+    setBusy(backupBtnEl, true);
     try {
-      await window.vaultAPI.copyFile(state.path, dst);
+      const dst = await api.saveCopyAs('my-vault-backup.cvault');
+      if (!dst) return;
+      await api.copyFile(state.path, dst);
       setOk('backupOk', 'backup saved. ' + dst);
     } catch (err) {
       setOk('backupOk', '');
       toast("couldn't write the backup");
+    } finally {
+      setBusy(backupBtnEl, false);
     }
   });
 
@@ -3769,13 +4269,37 @@ function wire() {
 
   // keyboard shortcuts — full set (Esc back-stack, Ctrl+Tab paging, gallery/viewer/journal)
   window.addEventListener('keydown', (e) => {
+    if (paletteOpen) {
+      const command = e.ctrlKey || e.metaKey;
+      const pk = e.key.toLowerCase();
+      if (e.key === 'Escape') { e.preventDefault(); closePalette(true); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); setPaletteIndex(paletteIndex + 1); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setPaletteIndex(paletteIndex - 1); return; }
+      if (e.key === 'Enter') { e.preventDefault(); runPaletteItem(paletteItems[paletteIndex]); return; }
+      if (e.key === 'Tab') { e.preventDefault(); const input = $('paletteInput'); if (input && input.focus) input.focus(); return; }
+      if (command && pk === 'p') { e.preventDefault(); closePalette(true); return; }
+      if (command && pk === 'l') { e.preventDefault(); lock(); return; }
+      return;
+    }
     if (isHelpOpen()) {
       const command = e.ctrlKey || e.metaKey;
+      const hk = e.key.toLowerCase();
       if (e.key === 'Escape' || (command && ['/', '?'].includes(e.key))) {
         e.preventDefault();
         hideHelp();
+        return;
       }
-      if (!command || e.key.toLowerCase() !== 'l') return;
+      if (command && hk === 'p') {
+        e.preventDefault();
+        hideHelp();
+        openPalette();
+        return;
+      }
+      if (command && hk === 'l') {
+        e.preventDefault();
+        lock();
+      }
+      return;
     }
 
     if (!state.unlocked) return;
@@ -3794,6 +4318,7 @@ function wire() {
       if (k === '2') { e.preventDefault(); showJournalTab(); return; }
       if (k === '3') { e.preventDefault(); showSecretsTab(); return; }
       if (k === 'k' || k === 'f') { e.preventDefault(); focusSearch(); return; }
+      if (k === 'p') { e.preventDefault(); openPalette(); return; }
       if (k === 'i') { e.preventDefault(); runAction('add-files'); return; }
       if (k === 'g') { e.preventDefault(); runAction('gallery'); return; }
       if (k === ',') { e.preventDefault(); runAction('settings'); return; }
@@ -3807,10 +4332,7 @@ function wire() {
         if (state.secretsTab) { e.preventDefault(); saveSecret(); return; }
         if (state.journalTab) {
           e.preventDefault();
-          const key = journalEditKey || todayKey();
-          const year = yearKey(key);
-          const mood = document.querySelector('#journalMoodRow .journal-mood.on')?.dataset.mood || '';
-          saveJournalEntry(year, key, $('journalEntry').value, mood).then(() => { toast('saved'); renderJournal(); });
+          saveCurrentJournalEntry();
           return;
         }
       }
@@ -3859,18 +4381,17 @@ function wire() {
       const aeTag = (ae && ae.tagName || '').toLowerCase();
       if (aeTag === 'input' || aeTag === 'textarea') {
         if (ae.id === 'searchInput') { e.preventDefault(); clearSearch(); renderGrid(); ae.blur(); return; }
-        if (ae.id === 'journalSearchInput') { e.preventDefault(); ae.value = ''; applyJournalSearch(); ae.blur(); return; }
-        if (ae.id === 'secretsSearchInput') { e.preventDefault(); state.secretsQuery = ''; ae.value = ''; renderSecrets(); ae.blur(); return; }
+        if (ae.id === 'journalSearchInput') { e.preventDefault(); clearJournalSearch(true); return; }
+        if (ae.id === 'secretsSearchInput') { e.preventDefault(); clearSecretsSearch(true); return; }
         if (ae.id === 'journalEntry') { e.preventDefault(); ae.blur(); return; }
         if (['secretsLabel','secretsUsername','secretsSecret','secretsUrl','secretsNotes'].includes(ae.id)) { e.preventDefault(); ae.blur(); return; }
         if (['lifeDobIntro','lifeDobInput','lifeExpectancyInput'].includes(ae.id)) { e.preventDefault(); ae.blur(); if (state.lifeOpen) toggleYearProgress(false); return; }
       }
       if (state.searchQuery) { e.preventDefault(); clearSearch(); renderGrid(); return; }
       const jq = $('journalSearchInput');
-      if (jq && jq.value.trim()) { e.preventDefault(); jq.value = ''; applyJournalSearch(); return; }
-      if (state.secretsQuery) { e.preventDefault(); state.secretsQuery = ''; const s = $('secretsSearchInput'); if (s) s.value = ''; renderSecrets(); return; }
+      if (jq && jq.value.trim()) { e.preventDefault(); clearJournalSearch(false); return; }
       const sq2 = $('secretsSearchInput');
-      if (sq2 && sq2.value.trim()) { e.preventDefault(); state.secretsQuery = ''; sq2.value = ''; renderSecrets(); return; }
+      if (state.secretsQuery || (sq2 && sq2.value.trim())) { e.preventDefault(); clearSecretsSearch(false); return; }
       return;
     }
 
@@ -3893,10 +4414,7 @@ function wire() {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         if (e.target.id === 'journalEntry') {
           e.preventDefault();
-          const key = journalEditKey || todayKey();
-          const year = yearKey(key);
-          const mood = document.querySelector('#journalMoodRow .journal-mood.on')?.dataset.mood || '';
-          saveJournalEntry(year, key, $('journalEntry').value, mood).then(() => { toast('saved'); renderJournal(); });
+          saveCurrentJournalEntry();
           return;
         }
         if (['secretsLabel','secretsUsername','secretsSecret','secretsUrl','secretsNotes'].includes(e.target.id)) {
@@ -3941,10 +4459,7 @@ function wire() {
       if (state.secretsTab) { e.preventDefault(); saveSecret(); return; }
       if (state.journalTab) {
         e.preventDefault();
-        const key = journalEditKey || todayKey();
-        const year = yearKey(key);
-        const mood = document.querySelector('#journalMoodRow .journal-mood.on')?.dataset.mood || '';
-        saveJournalEntry(year, key, $('journalEntry').value, mood).then(() => { toast('saved'); renderJournal(); });
+        saveCurrentJournalEntry();
         return;
       }
     }
@@ -3978,6 +4493,10 @@ async function boot() {
   renderMotionPills();
   renderShieldSwitch();
   renderGalleryPills();
+  renderSecretGenEstimate();
+  renderJournalPrompt(0);
+  setMoodSelection('');
+  setSecretCategory('login');
   applyTheme(themeChoice());
   applyFont(fontChoice());
   applyChrome(chromeChoice());

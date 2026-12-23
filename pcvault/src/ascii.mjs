@@ -1,22 +1,24 @@
 // A print made entirely from fixed-pitch glyphs. Each ridge has a different
 // spatial frequency. Below the shoreline we sample the same scene in reverse.
 function drawLandscape(canvas, variant) {
+  if (!canvas) return;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (!width || !height) return;
-  const scale = Math.min(devicePixelRatio, 2);
+  const ctx = canvas.getContext && canvas.getContext('2d');
+  if (!ctx) return;
+  const scale = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2);
   canvas.width = width * scale;
   canvas.height = height * scale;
-  const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
   const step = Math.max(6, width / 260, height / 170);
   ctx.font = 'bold ' + step * 1.65 + 'px monospace';
   ctx.textBaseline = 'top';
-  const mono = document.body.classList.contains('theme-mono');
+  const mono = !!document.body && document.body.classList.contains('theme-mono');
   const colors = mono
     ? ['#888', '#222', '#969696', '#616161', '#191919']
     : ['#957886', '#c24b32', '#a48694', '#795774', '#402f45'];
-  const sun = [.745, .67, .82][variant];
+  const sun = [.745, .67, .82][variant] || .745;
   const radius = Math.min(width * .148, height * .215);
   const phase = variant * 4;
   const wave = Math.sin;
@@ -65,19 +67,47 @@ function drawLandscape(canvas, variant) {
   }
 }
 
-export function observePrint(canvas) {
-  const observer = new ResizeObserver(() => drawLandscape(canvas, 0));
-  observer.observe(canvas);
+// Every mounted print (empty states, viewer, help) registers here so a theme
+// change can repaint them with the other palette.
+const prints = new Set();
+
+export function refreshPrints() {
+  for (const entry of prints) drawLandscape(entry.canvas, entry.variant);
+}
+
+export function observePrint(canvas, variant = 0) {
+  if (!canvas) return () => {};
+  const entry = { canvas, variant };
+  prints.add(entry);
+  let observer = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(() => drawLandscape(canvas, variant));
+    observer.observe(canvas);
+  }
+  drawLandscape(canvas, variant);
+  if (!observer && typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => drawLandscape(canvas, variant));
+  }
+  return () => {
+    prints.delete(entry);
+    if (observer) observer.disconnect();
+  };
 }
 
 export function initAscii(canvas) {
+  if (!canvas) {
+    return { setActive() {}, shuffle() {}, refresh() {}, destroy() {} };
+  }
   let active = false;
   let variant = 0;
   const paint = () => {
     if (active) drawLandscape(canvas, variant);
   };
-  const observer = new ResizeObserver(paint);
-  observer.observe(canvas);
+  let observer = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(paint);
+    observer.observe(canvas);
+  }
   return {
     setActive(value) {
       active = value;
@@ -88,8 +118,11 @@ export function initAscii(canvas) {
       variant = (variant + 1) % 3;
       paint();
     },
+    refresh() {
+      paint();
+    },
     destroy() {
-      observer.disconnect();
+      if (observer) observer.disconnect();
       canvas.hidden = false;
     },
   };
