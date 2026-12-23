@@ -76,9 +76,9 @@
       <h1 class="vault-wordmark brand-wordmark">my vault</h1>
       <p class="vault-sub">choose a passphrase you'll remember</p>
       <form id="createForm" class="vault-form" autocomplete="off">
-        <input type="password" id="createPass" class="vault-input" data-meter="createMeter" placeholder="passphrase" autocomplete="new-password" required>
+        <input type="password" id="createPass" class="vault-input" data-meter="createMeter" placeholder="passphrase" aria-label="Passphrase" autocomplete="new-password" required>
         <div class="vault-meter" id="createMeter"><i></i><i></i><i></i><i></i></div>
-        <input type="password" id="createPass2" class="vault-input" placeholder="repeat it" autocomplete="new-password" required>
+        <input type="password" id="createPass2" class="vault-input" placeholder="repeat it" aria-label="Repeat passphrase" autocomplete="new-password" required>
         <p class="vault-error" id="createErr"></p>
         <button type="submit" class="add-btn vault-btn" id="createBtn">create the vault</button>
         <button type="button" class="add-btn ghost vault-btn" id="createBackBtn">back</button>
@@ -105,14 +105,14 @@
         the vault couldn't be verified, so it stays locked and nothing was opened. if you have a backup copy, put it back.
       </div>
       <form id="unlockForm" class="vault-form" autocomplete="off">
-        <input type="password" id="unlockPass" class="vault-input" placeholder="enter your passphrase" autocomplete="current-password" required>
+        <input type="password" id="unlockPass" class="vault-input" placeholder="enter your passphrase" aria-label="Passphrase" autocomplete="current-password" required>
         <p class="vault-error" id="unlockErr" role="alert"></p>
         <button type="submit" class="add-btn vault-btn" id="unlockBtn">unlock</button>
       </form>
       <button class="link" id="seedRecoveryLink">forgot your passphrase?</button>
       <form id="seedRecoveryForm" class="vault-form hidden" autocomplete="off">
         <p class="vault-sub">your recovery words, in order</p>
-        <textarea id="seedRecoveryInput" rows="3" class="vault-input vault-seed-input" placeholder="word word word …"></textarea>
+        <textarea id="seedRecoveryInput" rows="3" class="vault-input vault-seed-input" placeholder="word word word …" aria-label="Recovery words" autocomplete="off"></textarea>
         <p class="vault-error" id="seedRecoveryErr" role="alert"></p>
         <button type="submit" class="add-btn vault-btn">unlock with my words</button>
         <button type="button" class="add-btn ghost vault-btn" id="seedRecoveryCancel">back</button>
@@ -140,11 +140,14 @@
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
       </button>
       <div class="sidebar-tray" id="sidebarTray">
-        <button id="galleryToggleBtn" class="icon-btn" data-action="gallery" aria-label="toggle gallery view" title="gallery view (Ctrl+G)">
+        <button id="galleryToggleBtn" class="icon-btn" data-action="gallery" aria-label="toggle gallery view" aria-pressed="false" title="gallery view (Ctrl+G)">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
         </button>
         <button id="helpBtn" class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (Ctrl+/)">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15h6"/></svg>
+        </button>
+        <button id="paletteBtn" class="icon-btn" aria-label="Command palette" title="Command palette (Ctrl+P)">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/><path d="m20.5 18.5 1.5 1.5"/></svg>
         </button>
         <button id="settingsBtn" class="icon-btn" data-action="settings" aria-label="settings" title="settings (Ctrl+,)">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -155,10 +158,10 @@
       </div>
     </div>
     <div id="vaultPane">
-      <p class="vault-fileline clickable" id="vaultPathLine"></p>
+      <button type="button" class="vault-fileline clickable" id="vaultPathLine" title="show vault file in folder"></button>
       <div class="vault-search" id="searchRow">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="searchInput" class="vault-search-input" type="text" placeholder="search by name" autocomplete="off" spellcheck="false">
+        <input id="searchInput" class="vault-search-input" type="text" placeholder="search by name" aria-label="Search files by name" autocomplete="off" spellcheck="false">
         <button id="searchClear" class="vault-search-clear" aria-label="clear search" title="clear">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
         </button>
@@ -207,7 +210,7 @@
         </button>
         <div class="journal-search" id="journalSearchRow">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="journalSearchInput" class="journal-search-input" type="text" placeholder="search your journal" autocomplete="off" spellcheck="false">
+          <input id="journalSearchInput" class="journal-search-input" type="text" placeholder="search your journal" aria-label="Search your journal" autocomplete="off" spellcheck="false">
           <button id="journalSearchClear" class="vault-search-clear" aria-label="clear search" title="clear">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
           </button>
@@ -245,7 +248,7 @@
         <div id="lifeIntro">
           <h4 class="life-title">life in weeks</h4>
           <p class="vault-sub">a simple visualization to reflect on time passing</p>
-          <label class="life-label">enter a date of birth<input id="lifeDobIntro" type="date" class="vault-input"></label>
+          <label class="life-label">enter a date of birth<input id="lifeDobIntro" type="date" class="vault-input" aria-label="Date of birth"></label>
           <div class="secrets-actions">
             <button id="lifeVisualizeBtn" class="add-btn">visualize your time</button>
           </div>
@@ -253,8 +256,8 @@
         </div>
         <div id="lifeMain" class="hidden">
           <div class="life-inputs">
-            <label class="life-label">date of birth<input id="lifeDobInput" type="date" class="vault-input"></label>
-            <label class="life-label">life expectancy (years)<input id="lifeExpectancyInput" type="number" min="1" max="130" value="90" class="vault-input"></label>
+            <label class="life-label">date of birth<input id="lifeDobInput" type="date" class="vault-input" aria-label="Date of birth"></label>
+            <label class="life-label">life expectancy (years)<input id="lifeExpectancyInput" type="number" min="1" max="130" value="90" class="vault-input" aria-label="Life expectancy in years"></label>
           </div>
           <div class="secrets-actions">
             <button id="lifeClearBtn" class="add-btn ghost">remove</button>
@@ -278,6 +281,13 @@
 
       <section class="journal-card journal-composer">
         <p class="journal-day" id="journalDayLabel"></p>
+        <div class="journal-prompt" id="journalPromptRow">
+          <span class="journal-prompt-label">today's line</span>
+          <p class="journal-prompt-text" id="journalPrompt"></p>
+          <button type="button" class="icon-btn journal-prompt-next" id="journalPromptNext" aria-label="Another writing prompt" title="another prompt">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-6.7-3"/><path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 6.7 3"/><path d="M3 4v5h5"/><path d="M21 20v-5h-5"/></svg>
+          </button>
+        </div>
         <div class="journal-mood-row" id="journalMoodRow">
           <button class="journal-mood" data-mood="growing" title="growing" aria-label="growing"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/></svg></button>
           <button class="journal-mood" data-mood="blooming" title="blooming" aria-label="blooming"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5z"/></svg></button>
@@ -286,7 +296,7 @@
           <button class="journal-mood" data-mood="quiet" title="quiet" aria-label="quiet"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></button>
           <button class="journal-mood" data-mood="loving" title="loving" aria-label="loving"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
         </div>
-        <textarea id="journalEntry" class="journal-entry" rows="4" placeholder="what happened today?"></textarea>
+        <textarea id="journalEntry" class="journal-entry" rows="4" placeholder="what happened today?" aria-label="Journal entry"></textarea>
         <div class="journal-save-row">
           <button id="journalSaveBtn" class="add-btn">save entry</button>
         </div>
@@ -313,7 +323,7 @@
       <div class="secrets-toolbar">
         <div class="vault-search" id="secretsSearchRow">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="secretsSearchInput" class="vault-search-input" type="text" placeholder="search secrets" autocomplete="off" spellcheck="false">
+          <input id="secretsSearchInput" class="vault-search-input" type="text" placeholder="search secrets" aria-label="Search secrets" autocomplete="off" spellcheck="false">
           <button id="secretsSearchClear" class="vault-search-clear" aria-label="clear search" title="clear">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
           </button>
@@ -333,31 +343,49 @@
       <section class="journal-card secrets-composer">
         <p class="vault-sub secrets-intro">add a secret — encrypted like everything else, wiped on lock</p>
         <div class="vault-pills" id="secretsCategoryPills">
-          <button class="vault-pill on" data-cat="login">login</button>
-          <button class="vault-pill" data-cat="api">api</button>
-          <button class="vault-pill" data-cat="ssh">ssh</button>
-          <button class="vault-pill" data-cat="phone">phone</button>
-          <button class="vault-pill" data-cat="card">card</button>
-          <button class="vault-pill" data-cat="note">note</button>
+          <button class="vault-pill on" data-cat="login" aria-pressed="true">login</button>
+          <button class="vault-pill" data-cat="api" aria-pressed="false">api</button>
+          <button class="vault-pill" data-cat="ssh" aria-pressed="false">ssh</button>
+          <button class="vault-pill" data-cat="phone" aria-pressed="false">phone</button>
+          <button class="vault-pill" data-cat="card" aria-pressed="false">card</button>
+          <button class="vault-pill" data-cat="note" aria-pressed="false">note</button>
         </div>
         <div class="journal-search secret-field">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.83z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-          <input id="secretsLabel" class="journal-search-input" type="text" placeholder="label" title="e.g. GitHub, Wi-Fi, Bank" autocomplete="off" spellcheck="false">
+          <input id="secretsLabel" class="journal-search-input" type="text" placeholder="label" title="e.g. GitHub, Wi-Fi, Bank" aria-label="Secret label" autocomplete="off" spellcheck="false">
         </div>
         <div class="journal-search secret-field">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          <input id="secretsUsername" class="journal-search-input" type="text" placeholder="username" title="username, phone, or identifier" autocomplete="off" spellcheck="false">
+          <input id="secretsUsername" class="journal-search-input" type="text" placeholder="username" title="username, phone, or identifier" aria-label="Username or identifier" autocomplete="off" spellcheck="false">
         </div>
         <div class="journal-search secret-field">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-          <input id="secretsSecret" class="journal-search-input" type="password" placeholder="secret" title="password, token, key, or number" autocomplete="off" spellcheck="false">
+          <input id="secretsSecret" class="journal-search-input" type="password" placeholder="secret" title="password, token, key, or number" aria-label="Secret value" autocomplete="off" spellcheck="false">
           <button id="secretsRevealBtn" class="secret-eye" aria-label="reveal" title="reveal (hold)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <div class="secret-gen" id="secretGen">
+          <div class="secret-gen-row">
+            <span class="secret-gen-label">generator</span>
+            <input id="secretGenLen" class="pg-scale secret-gen-len" type="range" min="8" max="64" step="1" value="20" aria-label="Generated secret length" title="length">
+            <span class="secret-gen-val" id="secretGenLenVal">20</span>
+            <button type="button" id="secretGenBtn" class="add-btn small secret-gen-btn">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-6.7-3"/><path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 6.7 3"/><path d="M3 4v5h5"/><path d="M21 20v-5h-5"/></svg>
+              <span>generate secret</span>
+            </button>
+          </div>
+          <div class="secret-gen-opts">
+            <label class="secret-gen-opt"><input type="checkbox" id="secretGenUpper" checked> upper</label>
+            <label class="secret-gen-opt"><input type="checkbox" id="secretGenDigits" checked> digits</label>
+            <label class="secret-gen-opt"><input type="checkbox" id="secretGenSymbols" checked> symbols</label>
+            <span class="secret-gen-entropy" id="secretGenEntropy"></span>
+          </div>
+          <p class="secret-gen-note">made on this device with local randomness. nothing leaves the vault.</p>
         </div>
         <div class="journal-search secret-field">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-          <input id="secretsUrl" class="journal-search-input" type="text" placeholder="url" title="optional link" autocomplete="off" spellcheck="false">
+          <input id="secretsUrl" class="journal-search-input" type="text" placeholder="url" title="optional link" aria-label="URL" autocomplete="off" spellcheck="false">
         </div>
-        <textarea id="secretsNotes" class="vault-input secrets-notes-field" rows="2" placeholder="notes" title="optional notes"></textarea>
+        <textarea id="secretsNotes" class="vault-input secrets-notes-field" rows="2" placeholder="notes" title="optional notes" aria-label="Notes"></textarea>
         <div class="secrets-actions">
           <button id="secretsSaveBtn" class="add-btn">save secret</button>
           <button id="secretsCancelBtn" class="add-btn ghost hidden">cancel</button>
@@ -504,7 +532,7 @@
         </div>
         <div class="pg-setting-row">
           <span class="pg-setting-label">grid scale</span>
-          <input id="pgScaleInput" class="pg-scale" type="range" min="50" max="250" step="5" value="100" title="tile size">
+          <input id="pgScaleInput" class="pg-scale" type="range" min="50" max="250" step="5" value="100" title="tile size" aria-label="Gallery tile size">
           <span class="pg-scale-val" id="pgScaleVal">100%</span>
         </div>
       </div>
@@ -569,14 +597,14 @@
       <h3 class="vault-sec-title">change passphrase</h3>
       <p class="vault-sub">enter your recovery words to confirm you can still get back in.</p>
       <form id="changeForm" class="vault-form" autocomplete="off">
-        <input type="password" id="changeCur" class="vault-input" placeholder="current passphrase" autocomplete="current-password" required>
-        <input type="password" id="changeNew" class="vault-input" data-meter="changeMeter" placeholder="new passphrase" autocomplete="new-password" required>
+        <input type="password" id="changeCur" class="vault-input" placeholder="current passphrase" aria-label="Current passphrase" autocomplete="current-password" required>
+        <input type="password" id="changeNew" class="vault-input" data-meter="changeMeter" placeholder="new passphrase" aria-label="New passphrase" autocomplete="new-password" required>
         <div class="vault-meter" id="changeMeter"><i></i><i></i><i></i><i></i></div>
-        <input type="password" id="changeNew2" class="vault-input" placeholder="repeat the new one" autocomplete="new-password" required>
-        <textarea id="changeSeed" rows="2" class="vault-input vault-seed-input" placeholder="your recovery words" required></textarea>
+        <input type="password" id="changeNew2" class="vault-input" placeholder="repeat the new one" aria-label="Repeat new passphrase" autocomplete="new-password" required>
+        <textarea id="changeSeed" rows="2" class="vault-input vault-seed-input" placeholder="your recovery words" aria-label="Recovery words" required></textarea>
         <p class="vault-error" id="changeErr"></p>
         <p class="vault-ok" id="changeOk"></p>
-        <button type="submit" class="add-btn vault-btn">change passphrase</button>
+        <button type="submit" class="add-btn vault-btn" id="changePassBtn">change passphrase</button>
       </form>
     </div>
 
@@ -584,12 +612,12 @@
       <h3 class="vault-sec-title">new recovery words</h3>
       <p class="vault-sub">make a fresh set of recovery words. the old ones stop working once you save the new ones.</p>
       <form id="rotateForm" class="vault-form" autocomplete="off">
-        <input type="password" id="rotatePass" class="vault-input" placeholder="current passphrase" autocomplete="current-password" required>
+        <input type="password" id="rotatePass" class="vault-input" placeholder="current passphrase" aria-label="Current passphrase" autocomplete="current-password" required>
         <p class="vault-error" id="rotateErr"></p>
-        <button type="submit" class="add-btn vault-btn">make new words</button>
+        <button type="submit" class="add-btn vault-btn" id="rotateBtn">make new words</button>
       </form>
     </div>
-      </div>
+
     <div class="vault-sec-card" id="vaultFileCard">
       <h3 class="vault-sec-title">your vault file</h3>
       <p class="vault-fileline" id="settingsPathLine"></p>
@@ -599,6 +627,7 @@
       </div>
       <p class="vault-ok" id="backupOk"></p>
     </div>
+      </div>
     </section>
   </section>
 
@@ -606,6 +635,39 @@
 
 <input type="file" id="photoInput" multiple hidden>
 <div id="toast" role="status" aria-live="polite"></div>
+
+<div id="commandPalette" class="palette-backdrop hidden" aria-hidden="true">
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+    <pre class="palette-ascii" aria-hidden="true"> _  _   _   _  _  ___  ___
+( \/ ) / \ | \/ |/ __|/ __|
+ \  / | o || \/ | (__ \__ \
+  \/  |_| ||_||_|\___||___/</pre>
+    <div class="palette-search">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="paletteInput" class="palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" aria-label="Search files and actions" placeholder="jump to a file or action" autocomplete="off" spellcheck="false">
+      <kbd>esc</kbd>
+    </div>
+    <div id="paletteList" class="palette-list" role="listbox" aria-label="Results"></div>
+    <p id="paletteFoot" class="palette-foot"></p>
+  </div>
+</div>
+
+<div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
+  <div class="drop-print">
+    <pre class="drop-ascii" aria-hidden="true">   .------------------------------.
+   |                              |
+   |      drop files to add       |
+   |      them to your vault      |
+   |                              |
+   '------------------------------'
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||</pre>
+    <p class="drop-label">release to import</p>
+  </div>
+</div>
 
 <script src="tauri-bridge.js"></script>
 <script type="module" src="renderer.js"></script>
