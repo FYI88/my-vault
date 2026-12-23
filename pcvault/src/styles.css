@@ -1213,6 +1213,13 @@ body.font-jetbrains *{ font-family:'JetBrains Mono',monospace !important; }
 
 /* ----- keyboard shortcuts help overlay (Ctrl+? / Ctrl+/) ----- */
 .shortcuts-help{
+  width:100%;
+  height:100%;
+  max-width:none;
+  max-height:none;
+  border:0;
+  margin:0;
+  color:var(--text);
   position:fixed; inset:0; z-index:300;
   background:rgba(23,16,20,0.52);
   backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
@@ -1220,7 +1227,18 @@ body.font-jetbrains *{ font-family:'JetBrains Mono',monospace !important; }
   padding:1.2rem;
 }
 .shortcuts-help.hidden{ display:none; }
+.shortcuts-help::backdrop { background:transparent; }
+#helpPrint {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  opacity:.46;
+  filter:invert(1);
+}
 .shortcuts-help-card{
+  position:relative;
   background:var(--card); border:1px solid var(--border); border-radius:14px;
   box-shadow:0 18px 50px rgba(0,0,0,0.28);
   width:min(820px, 92vw); max-height:88vh; overflow:auto;
@@ -1582,3 +1600,116 @@ body.reduce-motion .sidebar-tray.collapsed .icon-btn,
 body.reduce-motion .viewer-top.chrome-hidden,
 body.reduce-motion .viewer-bottom.chrome-hidden{ transform:none; }
 body.reduce-motion .vault-photo-cell img{ opacity:1; }
+
+/* ASCII landscape — keep the form on the unprinted side of the page. */
+#sceneNext, body.gallery-mode .file-tools { display:none; }
+#authBg[hidden] { display:none !important; }
+body.auth-screen.ascii-scene .title-center { display:none; }
+body.ascii-scene #authBg {
+  filter:none;
+  opacity:1;
+  mask-image:linear-gradient(to right, transparent 39%, #000 59%);
+}
+body.ascii-scene.auth-screen #sceneNext {
+  position:fixed;
+  bottom:1.4rem;
+  right:1.5rem;
+  z-index:2;
+  display:flex;
+  align-items:center;
+  gap:.55rem;
+  color:var(--text);
+  font: .66rem 'JetBrains Mono', monospace;
+  background:var(--bg);
+  border:1px solid var(--border-strong);
+  border-radius:2rem;
+  padding:.6rem .95rem;
+  cursor:pointer;
+}
+#sceneNext .ic { width:17px; height:17px; }
+body.ascii-scene #sceneNext:hover { background:var(--text); color:var(--bg); }
+body.ascii-scene .screen-center {
+  min-height:calc(100svh - 110px);
+  justify-content:flex-start;
+  padding-left:7%;
+}
+body.ascii-scene .vault-screen { width:min(33vw, 360px); gap:1rem; }
+body.ascii-scene .vault-screen:has(.brand-wordmark)::before { display:none; }
+body.ascii-scene .brand-wordmark.vault-wordmark { max-width:100%; margin:0; }
+body.ascii-scene:not(.theme-mono) .vault-screen .brand-wordmark { font-size:clamp(2rem, 6vw, 3.7rem); line-height:1; color:var(--text); }
+#screen-welcome .vault-sub { font: .77rem/1.65 'JetBrains Mono', monospace; color:var(--text); }
+.screen-center .vault-btn, .screen-center .vault-input {
+  min-height:48px;
+  border-radius:9px;
+}
+.screen-center .vault-btn:not(.ghost), #addFilesBtn {
+  color:var(--bg);
+  background:var(--text);
+  border-color:var(--text);
+}
+.screen-center .ghost, .vault-empty .ghost { border-color:var(--border-strong); color:var(--text); }
+#screen-welcome .vault-btn {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 1.1rem;
+  font-size:.8rem;
+}
+#screen-welcome .vault-btn span { font-size:1.15rem; }
+body.ascii-scene #screen-seed .vault-screen { width:min(42vw, 440px); background:var(--bg); padding:1rem; }
+body.ascii-scene .vault-error:empty { display:none; }
+@media(max-width:850px), (max-height:550px) {
+  body.ascii-scene .screen-center { justify-content:center; padding:0 0 3rem; }
+  body.ascii-scene .screen-center .vault-screen { width:min(100%,380px); padding:1.25rem; background:var(--bg); border-radius:16px; }
+  body.ascii-scene #authBg { mask-image:none; }
+  body.ascii-scene.auth-screen #sceneNext { bottom:.45rem; right:.65rem; }
+}
+
+/* File browser */
+body.unlocked:not(.gallery-mode) #screen-unlocked { padding-right:2.5rem; }
+.vault-tabs { flex-wrap:wrap; }
+#addFilesBtn, .file-tools select, .sidebar-tray .icon-btn, .sidebar-toggle { min-height:38px; }
+.sidebar-tray .icon-btn, .sidebar-toggle { min-width:38px; }
+#searchRow { min-height:44px; }
+.file-tools {
+  display:flex;
+  flex-wrap:wrap;
+  gap:.5rem;
+  margin:.6rem 0 1rem;
+  align-items:center;
+}
+.file-tools select {
+  font:.7rem 'JetBrains Mono', monospace;
+  color:var(--text);
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:9px;
+  padding:0 .6rem;
+  cursor:pointer;
+}
+.file-tools select:hover, .file-tools select:has(option:checked:not([value=""])) { border-color:var(--text); }
+#searchCount { width:auto; margin:0 0 0 auto; }
+.vault-empty {
+  text-align:center;
+  padding:1.25rem 0 2rem;
+  border:1px dashed var(--border-strong);
+  border-radius:14px;
+}
+.vault-empty p { margin:.65rem 0; color:var(--text); }
+#emptyPrint { width:min(100%,420px); height:146px; }
+#viewerPrint {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  filter:brightness(2) invert(1);
+  opacity:.21;
+  mask-image:linear-gradient(transparent 40%, black);
+}
+.item-overlay:has(#itemDocInfo.hidden) #viewerPrint { display:none; }
+body :is(button, select, .vault-input, .vault-photo-cell):focus-visible {
+  outline:2px solid var(--rose-ink);
+  outline-offset:3px;
+}
+.viewer-stage button:focus-visible, .viewer-top button:focus-visible { outline-color:white; }

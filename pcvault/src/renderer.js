@@ -14,6 +14,7 @@ import { readRecordBytes, checkIndexedIntegrity } from './record-access.mjs';
 import { verifyRecordInWorker } from './integrity-client.mjs';
 import { MAX_VAULT_BYTES, WARN_VAULT_BYTES, vaultByteLength, importFits } from './vault-limits.mjs';
 import { initWormhole } from './wormhole.mjs';
+import { initAscii, observePrint } from './ascii.mjs';
 import { initParticles } from './particles.mjs';
 import { createPhantomGallery } from './phantom-gallery.mjs';
 import { createPhantomGalleryV2 } from './phantom-gallery-v2.mjs';
@@ -25,7 +26,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const LS_IDLE = 'pcvault.idleMin';
-const LS_BG = 'pcvault.bg'; // 'wormhole' (default) or 'particles'
+const LS_BG = 'pcvault.bg';
 const LS_CHROME = 'pcvault.chrome'; // 'mac' (default) or 'win' — titlebar controls style
 const LS_THEME = 'pcvault.theme'; // 'mono' (default) or 'cream' — the whole-app look
 const LS_FONT = 'pcvault.font'; // optional local font override; 'default' follows the theme
@@ -139,7 +140,7 @@ function setViewerZoom(zoom, oxPct, oyPct) {
 
 function viewerNav(delta) {
   if (!state.unlocked || !currentItemId) return;
-  const files = vaultItems();
+  const files = visibleFiles();
   const idx = files.findIndex((r) => r.id === currentItemId);
   if (idx === -1) return;
   const next = files[(idx + delta + files.length) % files.length];
@@ -409,11 +410,13 @@ function focusJournalEntry() {
 function ensureHelpOverlay() {
   let el = $('shortcutsHelp');
   if (el) return el;
-  el = document.createElement('div');
+  el = document.createElement('dialog');
+  el.setAttribute('aria-label', 'Keyboard shortcuts');
   el.id = 'shortcutsHelp';
   el.className = 'shortcuts-help hidden';
   el.innerHTML = `
-    <div class="shortcuts-help-card" role="dialog" aria-label="keyboard shortcuts">
+    <canvas id="helpPrint" aria-hidden="true"></canvas>
+    <div class="shortcuts-help-card">
       <div class="shortcuts-help-head"><h3>keyboard shortcuts</h3><button class="icon-btn" id="shortcutsHelpClose" aria-label="close" title="close (Esc)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
       <div class="shortcuts-help-grid">
         <div><h4>navigation</h4>
@@ -452,6 +455,8 @@ function ensureHelpOverlay() {
       <p class="vault-sub shortcuts-help-note">Shortcuts work when unlocked. Ctrl/Cmd both work on Mac.</p>
     </div>`;
   document.body.appendChild(el);
+  observePrint($('helpPrint'));
+  el.addEventListener('cancel', hideHelp);
   el.addEventListener('click', (e) => { if (e.target === el) hideHelp(); });
   const close = el.querySelector('#shortcutsHelpClose');
   if (close) close.addEventListener('click', hideHelp);
@@ -460,14 +465,18 @@ function ensureHelpOverlay() {
 function showHelp() {
   const el = ensureHelpOverlay();
   el.classList.remove('hidden');
+  el.showModal();
 }
 function hideHelp() {
   const el = $('shortcutsHelp');
-  if (el) el.classList.add('hidden');
+  if (el?.open) {
+    el.close();
+    el.classList.add('hidden');
+  }
 }
 function isHelpOpen() {
   const el = $('shortcutsHelp');
-  return el && !el.classList.contains('hidden');
+  return !!el?.open;
 }
 
 // ---- vault file ----
@@ -834,6 +843,7 @@ async function handleSeedRecovery(e) {
 
 // ---- lock ----
 function lock() {
+  hideHelp();
   if (integrityAbort) { integrityAbort.abort(); integrityAbort = null; }
   resetAuthStatus();
   state.loading = false;
@@ -855,6 +865,8 @@ function lock() {
   state.nameCache.clear();
   state.namesReady = null;
   clearSearch();
+  $('fileType').value = '';
+  $('fileSort').value = '';
   state.journalCache.clear(); // wipe the decrypted journal — no plaintext survives a lock
   state.journalYear = null;
   journalEditKey = null;
@@ -1271,6 +1283,7 @@ function wireWindowDrop() {
 function wireReorder() {
   const grid = $('grid');
   grid.addEventListener('dragstart', (e) => {
+    if ($('fileSort').value) { e.preventDefault(); return; }
     const cell = e.target.closest('.vault-photo-cell');
     if (!cell || !state.unlocked || !state.dek) return;
     dragId = cell.dataset.id;
@@ -1370,11 +1383,28 @@ function itemById(id) {
   return itemMapCache.get(id);
 }
 
+function visibleFiles() {
+  const type = $('fileType').value;
+  const name = (record) => state.nameCache.get(record.id) || '';
+  const items = vaultItems().filter((record) => {
+    const kind = ['photo', 'video'].includes(record.kind) ? record.kind : 'other';
+    return (!type || type === kind) && name(record).toLowerCase().includes(state.searchQuery);
+  });
+  switch ($('fileSort').value) {
+    case 'new': return items.sort((a, b) => b.createdAt - a.createdAt);
+    case 'old': return items.sort((a, b) => a.createdAt - b.createdAt);
+    case 'size': return items.sort((a, b) => b.size - a.size);
+    case 'name': {
+      const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+      return items.sort((a, b) => collator.compare(name(a), name(b)));
+    }
+    default: return items;
+  }
+}
+
 async function filteredItems() {
-  const items = vaultItems();
-  if (!state.searchQuery) return items;
   await ensureNames();
-  return items.filter((r) => (state.nameCache.get(r.id) || '').toLowerCase().includes(state.searchQuery));
+  return visibleFiles();
 }
 
 function clearSearch() {
@@ -1841,7 +1871,7 @@ function ensureGalleryController() {
 // from the name cache; thumbnails from the thumb cache (drawn into the grid).
 async function buildGalleryItems() {
   await ensureNames();
-  return vaultItems().map((rec) => {
+  return visibleFiles().map((rec) => {
     const full = state.nameCache.get(rec.id) || '';
     return {
       id: rec.id,
@@ -1918,7 +1948,7 @@ async function populateGallery() {
   }
   // The gallery shows photos and videos only — journals, secrets, and life
   // records never reach a tile, so they no longer burn decrypt cycles here.
-  const missing = state.items.filter((r) => canAutoThumbnail(r) && !state.thumbCache.has(r.id));
+  const missing = state.items.filter((r) => byId.has(r.id) && canAutoThumbnail(r) && !state.thumbCache.has(r.id));
   const photos = missing.filter((r) => r.kind === 'photo');
   const videos = missing.filter((r) => r.kind === 'video');
   const pending = new Set(missing.map((r) => r.id));
@@ -1979,8 +2009,7 @@ function toggleGallery() {
   document.body.classList.toggle('gallery-mode', state.galleryMode);
   setHidden('grid', state.galleryMode);
   setHidden('phantomGallery', !state.galleryMode);
-  setHidden('gridEmpty', state.galleryMode || vaultItems().length > 0);
-  setHidden('noMatches', true);
+  updateFileResults(visibleFiles().length);
   if ($('galleryExitBtn')) setHidden('galleryExitBtn', !state.galleryMode);
   if (state.galleryMode) {
     ensureGalleryController();
@@ -2526,27 +2555,37 @@ function ensureIO() {
 }
 
 let renderSeq = 0; // stale-render guard — a slow name decrypt must not overwrite a newer filter
+function updateFileResults(count) {
+  const total = vaultItems().length;
+  const filtered = !!(state.searchQuery || $('fileType').value);
+  setHidden('gridEmpty', state.galleryMode || filtered || count > 0);
+  setHidden('noMatches', state.galleryMode || !filtered || count > 0);
+  $('searchCount').textContent = filtered ? `${count} of ${total} files` : `${count} file${count === 1 ? '' : 's'}`;
+  setHidden('searchCount', false);
+}
+
 async function renderGrid() {
   const session = state.sessionId;
   const seq = ++renderSeq;
   const shown = await filteredItems();
   if (!sessionActive(session)) return;
-  await ensureNames(); // captions need the decrypted file name under every cell
+  // filteredItems has indexed the names for captions and sorting.
   if (seq !== renderSeq || !sessionActive(session)) return;
   $('grid').querySelectorAll('.vault-photo-cell').forEach((c) => c.remove());
-  const querying = !!state.searchQuery;
-  setHidden('gridEmpty', querying || shown.length > 0);
-  setHidden('noMatches', !querying || shown.length > 0);
-  if (querying) {
-    $('searchCount').textContent = `${shown.length} of ${vaultItems().length} files`;
-    setHidden('searchCount', false);
-  } else {
-    setHidden('searchCount', true);
-  }
+  updateFileResults(shown.length);
   for (const rec of shown) {
     const cell = document.createElement('div');
     cell.className = 'vault-photo-cell';
-    cell.draggable = true; // reordering by drag
+    cell.draggable = !$('fileSort').value;
+    cell.tabIndex = 0;
+    cell.setAttribute('role', 'button');
+    cell.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        event.stopPropagation();
+        cell.click();
+      }
+    });
     cell.dataset.id = rec.id;
     cell.dataset.kind = rec.kind;
     const icon = rec.kind === 'photo' ? 'image' : rec.kind === 'video' ? 'film' : 'file';
@@ -2825,7 +2864,7 @@ function pdfZoom(delta) {
 let viewerSeq = 0;
 async function openItem(id, dir) {
   if (!state.unlocked || overlayClosing) return;
-  const files = vaultItems();
+  const files = visibleFiles();
   const rec = files.find((r) => r.id === id);
   if (!rec) return;
   const session = state.sessionId;
@@ -3052,7 +3091,7 @@ function renderOriginalsSwitch() {
 // ---- background picker (wormhole vs particles vs custom image/video) ----
 function bgChoice() {
   const v = localStorage.getItem(LS_BG);
-  return v === 'particles' || v === 'image' || v === 'video' ? v : 'wormhole';
+  return ['particles', 'image', 'video', 'wormhole'].includes(v) ? v : 'ascii';
 }
 
 function bgCustom() {
@@ -3208,6 +3247,7 @@ async function applyShield() {
 // changes or on boot. Reuses the same canvas; the previous controller is
 // destroyed first (particles has no destroy — optional chaining handles it).
 function mountBackground() {
+  document.body.classList.toggle('ascii-scene', bgChoice() === 'ascii');
   teardownBgMedia();
   // Custom media needs the desktop bridge (bytes come from main). Without it,
   // calling mountCustomBackground() → mountBackground() looped forever and
@@ -3222,9 +3262,8 @@ function mountBackground() {
   const canvas = $('authBg');
   if (!canvas) { bgCtrl = null; return; }
   canvas.style.display = 'block';
-  bgCtrl = bgChoice() === 'particles'
-    ? initParticles(canvas)
-    : initWormhole(canvas);
+  const backgrounds = { ascii: initAscii, particles: initParticles, wormhole: initWormhole };
+  bgCtrl = (backgrounds[bgChoice()] || initWormhole)(canvas);
   const active = document.querySelector('.screen.active');
   bgCtrl.setActive(!!active && AUTH_SCREENS.has(active.id.replace('screen-', '')));
 }
@@ -3283,6 +3322,18 @@ function wire() {
 
   wireReorder();
   wireWindowDrop(); // file drops land anywhere on the window, not just the grid
+  $('sceneNext').addEventListener('click', () => bgCtrl?.shuffle?.());
+  observePrint($('emptyPrint'));
+  observePrint($('viewerPrint'));
+  $('browseFiles').addEventListener('click', () => runAction('add-files'));
+  $('fileType').addEventListener('change', renderGrid);
+  $('fileSort').addEventListener('change', renderGrid);
+  $('resetFiles').addEventListener('click', () => {
+    clearSearch();
+    $('fileType').value = '';
+    renderGrid();
+    $('searchInput').focus();
+  });
   $('welcomeCreateBtn').addEventListener('click', () => show('create'));
   $('welcomeOpenBtn').addEventListener('click', async () => {
     if (!window.vaultAPI) return; // browser preview without the desktop bridge
@@ -3321,6 +3372,7 @@ function wire() {
     if (e.key === 'Escape') { clearSearch(); renderGrid(); $('searchInput').blur(); }
   });
   // sidebar tray — delegated click (toggle + actions)
+  $('helpBtn').addEventListener('click', showHelp);
   const sidebarTray = $('sidebarTray');
   if (sidebarTray) {
     sidebarTray.addEventListener('click', (e) => {
@@ -3332,6 +3384,7 @@ function wire() {
   if (sidebarToggle) {
     sidebarToggle.addEventListener('click', () => {
       const collapsed = $('sidebarTray').classList.toggle('collapsed');
+      $('sidebarTray').inert = collapsed;
       sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
     });
   }
@@ -3598,7 +3651,8 @@ function wire() {
       renderBgPills();
       mountBackground();
       const b = localStorage.getItem(LS_BG);
-      const label = b === 'particles' ? 'background: particles'
+      const label = b === 'ascii' ? 'background: ASCII'
+        : b === 'particles' ? 'background: particles'
         : b === 'image' ? 'background: image'
         : b === 'video' ? 'background: video'
         : 'background: wormhole';
@@ -3715,8 +3769,14 @@ function wire() {
 
   // keyboard shortcuts — full set (Esc back-stack, Ctrl+Tab paging, gallery/viewer/journal)
   window.addEventListener('keydown', (e) => {
-    // Help overlay: Esc always closes it, even when locked
-    if (isHelpOpen() && e.key === 'Escape') { e.preventDefault(); hideHelp(); return; }
+    if (isHelpOpen()) {
+      const command = e.ctrlKey || e.metaKey;
+      if (e.key === 'Escape' || (command && ['/', '?'].includes(e.key))) {
+        e.preventDefault();
+        hideHelp();
+      }
+      if (!command || e.key.toLowerCase() !== 'l') return;
+    }
 
     if (!state.unlocked) return;
 
@@ -3759,7 +3819,7 @@ function wire() {
         if (viewerOpen()) { e.preventDefault(); handleExport(); return; }
         if (state.journalTab) { e.preventDefault(); handleJournalExport(); return; }
       }
-      if (k === '/' || k === '?' || (e.key === '/' || e.key === '?')) { e.preventDefault(); if (isHelpOpen()) hideHelp(); else showHelp(); return; }
+      if (k === '/' || k === '?') { e.preventDefault(); showHelp(); return; }
       // viewer photo zoom: Ctrl+= / Ctrl+- / Ctrl+0 (also plain +/- when viewer open, handled below)
       if (e.key === '=' || e.key === '+' || k === '=' || k === '+') {
         if (viewerOpen() && !$('itemImg').classList.contains('hidden')) { e.preventDefault(); setViewerZoom(viewerZoom * 1.25, 50, 50); return; }
@@ -3828,7 +3888,7 @@ function wire() {
 
     // ---- no-input shortcuts (let typing through) ----
     const tag = (e.target.tagName || '').toLowerCase();
-    const typing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
     if (typing) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         if (e.target.id === 'journalEntry') {
