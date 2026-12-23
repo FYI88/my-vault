@@ -357,3 +357,11 @@ Append-friendly container v2, so saves stop rewriting the whole file (format cha
 - Search, file type and sort order apply to the grid, gallery and viewer. Lock clears these controls. Choose manual order to drag files. Added keyboard activation for tiles and a sidebar shortcuts button.
 - Verified 113 tests, JS syntax, a separate renderer harness check for filtering and sorting, Electron previews in both themes with reduced motion, the generated 64 MiB smoke suite and a 256 MiB benchmark. Tauri remains unverified.
 
+## 31. Vault UX polish and offline tools (astra/ascii-vault, 2026-12-23)
+
+- Added a command palette (`Ctrl+P` / `#paletteBtn`) that filters vault files and actions (tabs, add files, gallery, search, today's journal, settings, theme, shortcuts, lock) with keyboard navigation. Added a full-window ASCII drop overlay while dragging files over the window.
+- Journal composer shows a rotating writing-prompt line with a shuffle button. Secrets page gained an on-device generator (WebCrypto rejection sampling + Fisher-Yates, length 8–64, uppercase/digits/symbols toggles, live entropy estimate) that fills the secret field and never persists until saved.
+- Added ASCII prints to the journal and secrets empty states and refreshed prints on theme change. Fixed viewer stacking above the HUD, gallery teardown on tab switch/lock, `.has-query` clear buttons for journal/secrets search, global `[hidden]` rule, `#vaultPathLine` reveal button, mono-theme color leaks, `aria-pressed` on pills, input labels, null-bridge guards and busy states, and removed dead `.grid-hover-names` CSS.
+- Every new surface follows strict CSP (no inline styles/handlers, no new deps), Lucide-style inline SVG only, both themes, and OS + manual reduced motion. `vault-crypto.mjs` and `container.mjs` untouched.
+- Verified: `node --check` on `renderer.js` and `ascii.mjs`; `npm test` 113 passing (18 crypto + 9 container + 14 journal + 72 `node:test`); ID reference check (no missing/duplicate IDs); no inline style/handler matches; `git diff --check` clean. Playwright/headless Chrome preview against the dev server with a mocked `window.vaultAPI` covered welcome, empty, palette, journal, secrets, generated secret, drop overlay and help in mono and cream themes with zero console errors/warnings (screenshots in temp, not committed). Not pushed.
+
