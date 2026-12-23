@@ -52,16 +52,20 @@
 </div>
 
 
+<button id="sceneNext" aria-label="Next ASCII landscape" title="Next ASCII landscape">
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2 19 9 6l5 9 3-5 5 9Z"/><circle cx="16" cy="5" r="2"/></svg>
+  next landscape
+</button>
 <div class="wrap" id="app">
 
   <!-- welcome -->
   <section id="screen-welcome" class="screen screen-center">
     <div class="vault-screen">
       <h1 class="vault-wordmark brand-wordmark">my vault</h1>
-      <p class="vault-sub">offline · encrypted · one file<br>always and forever yours</p>
+      <p class="vault-sub">Your files, journals and secrets.<br>One encrypted file, always offline.</p>
       <div class="vault-form">
-        <button id="welcomeCreateBtn" class="add-btn vault-btn">create a vault</button>
-        <button id="welcomeOpenBtn" class="add-btn ghost vault-btn">open a vault file</button>
+        <button id="welcomeCreateBtn" class="add-btn vault-btn">Create a vault <span aria-hidden="true">+</span></button>
+        <button id="welcomeOpenBtn" class="add-btn ghost vault-btn">Open a vault file <span aria-hidden="true">→</span></button>
       </div>
     </div>
   </section>
@@ -139,6 +143,9 @@
         <button id="galleryToggleBtn" class="icon-btn" data-action="gallery" aria-label="toggle gallery view" title="gallery view (Ctrl+G)">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
         </button>
+        <button id="helpBtn" class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (Ctrl+/)">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15h6"/></svg>
+        </button>
         <button id="settingsBtn" class="icon-btn" data-action="settings" aria-label="settings" title="settings (Ctrl+,)">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
@@ -156,7 +163,22 @@
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
         </button>
       </div>
-      <p class="vault-fileline hidden" id="searchCount"></p>
+      <div class="file-tools">
+        <select id="fileType" aria-label="Filter by file type">
+          <option value="">All files</option>
+          <option value="photo">Photos</option>
+          <option value="video">Videos</option>
+          <option value="other">Other files</option>
+        </select>
+        <select id="fileSort" aria-label="Sort files">
+          <option value="">Manual order</option>
+          <option value="new">Newest first</option>
+          <option value="old">Oldest first</option>
+          <option value="name">Name A–Z</option>
+          <option value="size">Largest first</option>
+        </select>
+        <p class="vault-fileline hidden" id="searchCount" role="status"></p>
+      </div>
       <div class="vault-photo-grid" id="grid"></div>
       <div id="phantomGallery" class="phantom-gallery hidden"></div>
       <div id="galleryProgress" class="gallery-progress hidden" role="status" aria-live="polite">
@@ -168,12 +190,13 @@
         <span>exit gallery</span>
       </button>
       <div class="vault-empty hidden" id="gridEmpty">
-        <p>nothing here yet</p>
-        <p class="vault-sub">add files above, or drop them anywhere on this window. photos, videos and documents all belong here.</p>
+        <canvas id="emptyPrint" aria-hidden="true"></canvas>
+        <p>Drop files here</p>
+        <button class="add-btn ghost" id="browseFiles">Choose files</button>
       </div>
       <div class="vault-empty hidden" id="noMatches">
-        <p>nothing matches that name</p>
-        <p class="vault-sub">try a different word. search looks at file names.</p>
+        <p>No files match this search</p>
+        <button class="add-btn ghost" id="resetFiles">Show all files</button>
       </div>
     </div>
     <div id="journalPane" class="journal-pane hidden">
@@ -354,6 +377,7 @@
 
   <!-- immersive item viewer (photo / video / doc) — full-bleed stage, floating HUD -->
   <div id="itemOverlay" class="item-overlay hidden">
+    <canvas id="viewerPrint" aria-hidden="true"></canvas>
     <div class="viewer-stage" id="viewerStage">
       <img id="itemImg" class="hidden" alt="">
       <video id="itemVideo" class="hidden" controls playsinline preload="metadata"></video>
@@ -448,8 +472,9 @@
 
     <div class="vault-sec-card">
       <h3 class="vault-sec-title">background</h3>
-      <p class="vault-sub">the living backdrop on the lock screen.</p>
+      <p class="vault-sub">Choose a backdrop for the welcome and lock screens.</p>
       <div class="vault-pills" id="bgPills">
+        <button class="vault-pill" data-bg="ascii">ASCII</button>
         <button class="vault-pill" data-bg="wormhole">wormhole</button>
         <button class="vault-pill" data-bg="particles">particles</button>
         <button class="vault-pill" data-bg="image">image</button>
