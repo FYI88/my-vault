@@ -47,7 +47,7 @@ function createWindow() {
     minWidth: 420,
     minHeight: 600,
     icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
-    backgroundColor: '#fbf6f3', // --cream — no flash of a different tone behind the page
+    backgroundColor: '#fafafa', // --bg (mono default) — no flash of a different tone behind the page
     title: 'My Vault',
     autoHideMenuBar: true,
     // Frameless: the page draws its own thin titlebar (macOS-style traffic lights

@@ -27,7 +27,7 @@ const $ = (id) => document.getElementById(id);
 const LS_IDLE = 'pcvault.idleMin';
 const LS_BG = 'pcvault.bg'; // 'wormhole' (default) or 'particles'
 const LS_CHROME = 'pcvault.chrome'; // 'mac' (default) or 'win' — titlebar controls style
-const LS_THEME = 'pcvault.theme'; // 'cream' (default) or 'mono' — the whole-app look
+const LS_THEME = 'pcvault.theme'; // 'mono' (default) or 'cream' — the whole-app look
 const LS_FONT = 'pcvault.font'; // optional local font override; 'default' follows the theme
 const LS_GALLERY = 'pcvault.galleryStyle'; // legacy machine-local fallback — the choice now rides in the vault file
 const LS_ORIGINALS = 'pcvault.originals'; // 'keep' (default) or 'delete' — offer to delete originals after verified import
@@ -3121,7 +3121,7 @@ async function mountCustomBackground() {
 
 // ---- theme picker (cream vs mono — abstract minimal black & white) ----
 function themeChoice() {
-  return localStorage.getItem(LS_THEME) === 'mono' ? 'mono' : 'cream';
+  return localStorage.getItem(LS_THEME) === 'cream' ? 'cream' : 'mono';
 }
 
 function applyTheme(theme) {

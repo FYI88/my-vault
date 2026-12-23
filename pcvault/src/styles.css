@@ -37,10 +37,11 @@
 
 /* ----- theme: mono (abstract minimalist, black ink on white — mostly white,
    with black and every shade of grey as accents) -----
-   The cream theme is the default adapter behind the :root variables; this block
-   is a second adapter — body.theme-mono swaps every variable for a monochrome
-   scale. Hardcoded warm rgba()s that can't use variables are overridden below
-   per-element. */
+   The cream theme is the opt-in adapter behind the :root variables; this
+   block is a second adapter — html/body.theme-mono swaps every variable for a
+   monochrome scale. Hardcoded warm rgba()s that can't use variables are
+   overridden below per-element. */
+html.theme-mono,
 body.theme-mono{
   --cream:#fafafa;
   --card:#ffffff;
