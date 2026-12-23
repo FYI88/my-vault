@@ -1,6 +1,6 @@
 [package]
 name = "my-vault"
-version = "1.8.0"
+version = "0.2.0"
 description = "Offline encrypted photo vault for personal use — one encrypted file, nothing ever leaves the PC."
 authors = ["you"]
 edition = "2021"
@@ -18,8 +18,19 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = "2"
 base64 = "0.23"
+uuid = { version = "1", features = ["v4"] }
+sha2 = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+] }
 
 [profile.release]
 # Smaller/faster binary — matches what a real Tauri release would do.

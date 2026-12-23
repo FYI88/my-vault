@@ -1908,15 +1908,19 @@ dependencies = [
 
 [[package]]
 name = "my-vault"
-version = "1.8.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
+ "indexmap 2.14.0",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
+ "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2745,6 +2749,8 @@ version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash",
+ "indexmap 2.14.0",
  "itoa",
  "memchr",
  "serde",
