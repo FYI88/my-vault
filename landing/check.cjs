@@ -11,6 +11,8 @@ const assert=require('node:assert/strict');
     page.on('pageerror',e=>{errors.push(e.message); console.log(e.message)});
     page.on('console',msg=>{if(msg.type()==='error')console.log(msg.text().slice(0,300))});
     await page.goto(pathToFileURL(path.resolve(__dirname,'index.html')).href);
+    // Build output is ignored by Git, so the download must point to a published release.
+    assert.match(await page.getAttribute('#download a.hot','href'),/^https:\/\/github\.com\/FYI88\/my-vault\/releases\/download\//);
     const app=page.frameLocator('iframe');
     const shot=name=>page.screenshot({path:path.join(__dirname,'../.preview/'+name+'.png')});
     await page.waitForTimeout(1100);
