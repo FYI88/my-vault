@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 skinparam defaultFontSize 11
 title SEQ-02 Unlock with Passphrase — Electron indexed path
 autonumber

@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 skinparam defaultFontSize 11
 title My Vault — desktop deployment (NODE-01…NODE-08)
 

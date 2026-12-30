@@ -28,7 +28,7 @@ Each diagram has a `.puml` source plus rendered `.png` and `.svg`.
 - Labels are English and match `UML-MODEL.md`.
 - The diagrams are **as-is**. Planned features from `../../../docs/internal/PLAN.md` and `«future»` profile elements are excluded from applied models.
 - One representative scenario is drawn per type, not every model instance in §5–§18.
-- `!pragma layout smetana` is required because Graphviz `dot` is not installed. Exact placement may differ from a Graphviz render.
+- All 13 diagrams use the Graphviz `dot` layout (Graphviz 16.1.3). The earlier `!pragma layout smetana` lines were removed; they forced a fallback layout that caused overlaps. Keep Graphviz on `PATH` when re-rendering.
 - The component diagram uses labelled dependency arrows for ports and a package-level `«IPC»` connector for `VaultAPI`; it does not draw a lollipop for every port. The 31 Electron channels and 13 Tauri commands are summarized on that connector.
 - The activity diagram uses six swimlanes and a legend for the integrity-parallelism note.
 - The timing diagram uses a numeric 0–300 axis with variable-duration bands for `t_kdf`, `t_sample` and `t_save`; it does not imply a guaranteed unlock time.

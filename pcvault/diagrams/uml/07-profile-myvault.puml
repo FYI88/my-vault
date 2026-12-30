@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 skinparam defaultFontSize 11
 title MyVaultProfile — UML profile for My Vault
 

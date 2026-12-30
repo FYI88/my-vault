@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 title Vault — composite structure (CLS-01 / CMP-01)
 
 component "Vault" as vault {

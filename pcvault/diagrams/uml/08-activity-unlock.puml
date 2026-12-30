@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 skinparam defaultFontSize 11
 title AD-02 Unlock with Passphrase — activity
 

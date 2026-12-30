@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 hide empty members
 skinparam classAttributeIconSize 0
 skinparam defaultFontSize 12

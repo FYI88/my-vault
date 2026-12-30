@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 left to right direction
 skinparam componentStyle uml2
 title My Vault — component architecture (CMP-01…CMP-20)

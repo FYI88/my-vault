@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 skinparam packageStyle rectangle
 title My Vault — package structure (PKG-01…PKG-12)
 
