@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Vault — An offline home for your files</title>
+<link rel="icon" href="../pcvault/src/favicon.png">
+<link rel="stylesheet" href="../pcvault/src/fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<canvas id="land" aria-hidden="true"></canvas>
+<header id="top">
+  <a class="logo" href="#top"><img src="../pcvault/src/vault-mark.svg" alt="">My Vault</a>
+  <nav><a href="#features">Features</a><a href="#gallery">Gallery</a><a href="#faq">FAQ</a></nav>
+  <a class="pill" href="#download">Get My Vault ↗</a>
+</header>
+<main>
+<section class="hero">
+  
+  <div class="layout">
+    <div class="copy">
+      <div class="mono"><i></i> Offline by design</div>
+      <h1>Your own<br><em>private</em> vault.</h1>
+      <p>Photos, journals, and passwords in one encrypted file. Keep it on your PC or carry it on a USB drive.</p>
+      <div class="actions">
+        <a class="pill hot" href="#download"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M1 3 9 2v7H1zm9-1.2L19 .5V9h-9zM1 10h8v7.8l-8-1zm9 0h9v9l-9-1.1z"/></svg>Download</a>
+        <button class="pill" id="try">Try live demo <span>↗</span></button>
+      </div>
+    </div>
+    <div id="demo">
+      <div class="window">
+        <div class="chrome">
+          <div class="lights" aria-hidden="true"><b></b><b></b><b></b></div>
+          <span>Japan.cvault</span>
+          <button id="expand" aria-label="Expand demo" title="Expand demo">⛶</button>
+        </div>
+        <iframe title="Interactive My Vault sample with fictional photos, journal and secrets" src="demo.html"></iframe>
+      </div>
+      <div class="note"><span id="feedback" role="status">Opening sample vault…</span><button id="reset">↺ Reset</button></div>
+    </div>
+  </div>
+  <div class="scenes"><button id="motion" aria-label="Pause photo">Ⅱ</button><button id="scene">01 / Fuji →</button></div>
+</section>
+<section id="features" class="page">
+ <div class="mono">Explore the sample vault</div>
+ <h2>One trip, <em>three spaces.</em></h2>
+ <div class="rows">
+   <button data-tab="files"><strong>Files</strong><span>Search for Fuji, zoom in on a photo, or sort the trip by date.</span>↗</button>
+   <button data-tab="journal"><strong>Journal</strong><span>Read the entry from the lake and write a few lines of your own.</span>↗</button>
+   <button data-tab="secrets"><strong>Secrets</strong><span>Reveal the guest Wi-Fi password or generate a new one.</span>↗</button>
+ </div>
+</section>
+<section class="page" id="gallery">
+ <div class="mono">Japan.cvault / 09 photos</div>
+ <h2>Phantom <em>Flow.</em></h2>
+ <div id="wall" aria-label="Draggable photo wall"></div>
+ <div class="controls"><span>Drag to explore · Hold to zoom out · Tap a photo to open</span><button id="flow"></button><button id="browse">View photos ↗</button></div>
+</section>
+<section class="page" id="faq">
+ <h2>Questions?</h2>
+ <div>
+ <details open><summary>Does the demo save my changes?</summary><p>The sample vault runs in your browser and resets on reload. Use fictional details here. Download the Windows app to save your own vault.</p></details>
+ <details><summary>Where are my files stored?</summary><p>Choose a location for your .cvault file on your computer or an external drive. You can back it up by copying that file. The app works offline without an account.</p></details>
+ <details><summary>What if I forget my passphrase?</summary><p>When you create a vault, write down its recovery words and keep them somewhere safe. You need either the passphrase or those words to regain access.</p></details>
+ <details><summary>How do I export a photo?</summary><p>In the Windows app, open the photo and choose Export. Pick a private location for the decrypted copy.</p></details>
+ </div>
+</section>
+<section id="download">
+ <h2>Take it <em>offline.</em></h2>
+ <a class="pill hot" href="../pcvault/dist/animated-showcase/vault-portable.exe" download="vault-portable.exe">Download for Windows ↓</a>
+ <p>Windows x64 · v0.2.0 · 381 MB · Unsigned portable EXE</p>
+ <a href="#top">Back to top ↑</a>
+</section>
+</main>
+<dialog><button id="close" aria-label="Close gallery">×</button><img id="art" width="412" height="412" alt=""><div class="caption"><button id="prevArt" aria-label="Previous photo">←</button><strong></strong><button id="nextArt" aria-label="Next photo">→</button></div></dialog>
+</body>
+</html>
