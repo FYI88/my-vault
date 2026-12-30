@@ -65,7 +65,7 @@
     "semver": "^7.8.6"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "electron": "^45.7.0",
     "electron-builder": "^26.15.3",
     "pdfjs-dist": "6.5.438"
