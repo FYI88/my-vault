@@ -1,18 +1,19 @@
 @startuml
+!include palette.iuml
 left to right direction
 skinparam packageStyle rectangle
-actor "Vault Owner" as owner
-actor "Display / GPU" as display <<system>>
-actor "Desktop Shell" as shell <<system>>
-actor "File System" as fs <<system>>
-actor "File Dialog" as dialog <<system>>
+actor "Vault Owner" as owner #C9F0DF
+actor "Display / GPU" as display <<system>> #E2E8F0
+actor "Desktop Shell" as shell <<system>> #E2E8F0
+actor "File System" as fs <<system>> #E2E8F0
+actor "File Dialog" as dialog <<system>> #E2E8F0
 rectangle "My Vault" {
-  usecase "Change theme or font" as theme
-  usecase "Change background" as background
-  usecase "Change motion" as motion
-  usecase "Toggle screenshot shield" as shield
-  usecase "Show keyboard shortcuts" as shortcuts
-  usecase "Control window" as window
+  usecase "Change theme or font" as theme #F8D4DF
+  usecase "Change background" as background #F8D4DF
+  usecase "Change motion" as motion #F8D4DF
+  usecase "Toggle screenshot shield" as shield #F8D4DF
+  usecase "Show keyboard shortcuts" as shortcuts #F8D4DF
+  usecase "Control window" as window #F8D4DF
 }
 owner -- theme
 owner -- background
@@ -27,4 +28,9 @@ shield -- shell
 window -- shell
 background -- dialog
 background -- fs
+legend right
+<back:#C9F0DF>      </back>  Vault owner (human actor)
+<back:#E2E8F0>      </back>  System actor (external or background)
+<back:#F8D4DF>      </back>  Goal family: Settings and appearance
+endlegend
 @enduml

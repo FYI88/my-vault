@@ -1,0 +1,31 @@
+﻿@startuml
+!include palette-v2.iuml
+skinparam dpi 600
+skinparam titleFontColor #AD4B2B
+title My Vault - Gallery
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner #C9F0DF
+actor "Display / GPU" as display <<system>> #E2E8F0
+rectangle "My Vault" #F7F9FC {
+  usecase "Toggle gallery" as toggle #FFD7CB
+  usecase "Choose gallery style" as style #FFD7CB
+  usecase "Adjust gallery grid" as grid #FFD7CB
+  usecase "Open item from gallery" as open_item #FFD7CB
+}
+owner -- toggle
+owner -- style
+owner -- grid
+owner -- open_item
+toggle -- display
+style -- display
+grid -- display
+style .> toggle : <<extend>>
+grid .> toggle : <<extend>>
+open_item .> toggle : <<extend>>
+legend right
+<back:#C9F0DF>      </back>  Vault owner (human actor)
+<back:#E2E8F0>      </back>  System actor (external or background)
+<back:#FFD7CB>      </back>  Goal family: Gallery
+endlegend
+@enduml

@@ -1,22 +1,23 @@
 @startuml
+!include palette.iuml
 left to right direction
 skinparam packageStyle rectangle
-actor "Vault Owner" as owner
-actor "File System" as fs <<system>>
-actor "File Dialog" as dialog <<system>>
-actor "WebCrypto" as crypto <<system>>
+actor "Vault Owner" as owner #C9F0DF
+actor "File System" as fs <<system>> #E2E8F0
+actor "File Dialog" as dialog <<system>> #E2E8F0
+actor "WebCrypto" as crypto <<system>> #E2E8F0
 rectangle "My Vault" {
-  usecase "Browse journal year" as browse_year
-  usecase "Open journal day" as open_day
-  usecase "Save journal entry" as save_entry
-  usecase "Set mood" as set_mood
-  usecase "Search journal" as search
-  usecase "View streak" as streak
-  usecase "View year progress" as progress
-  usecase "View life in weeks" as life_weeks
-  usecase "Set life data" as set_life
-  usecase "Clear life data" as clear_life
-  usecase "Export journal year" as export_year
+  usecase "Browse journal year" as browse_year #E9DEFA
+  usecase "Open journal day" as open_day #E9DEFA
+  usecase "Save journal entry" as save_entry #E9DEFA
+  usecase "Set mood" as set_mood #E9DEFA
+  usecase "Search journal" as search #E9DEFA
+  usecase "View streak" as streak #E9DEFA
+  usecase "View year progress" as progress #E9DEFA
+  usecase "View life in weeks" as life_weeks #E9DEFA
+  usecase "Set life data" as set_life #E9DEFA
+  usecase "Clear life data" as clear_life #E9DEFA
+  usecase "Export journal year" as export_year #E9DEFA
 }
 owner -- browse_year
 owner -- open_day
@@ -33,4 +34,9 @@ export_year -- dialog
 export_year -- fs
 save_entry -- crypto
 set_life -- crypto
+legend right
+<back:#C9F0DF>      </back>  Vault owner (human actor)
+<back:#E2E8F0>      </back>  System actor (external or background)
+<back:#E9DEFA>      </back>  Goal family: Journal and planning
+endlegend
 @enduml

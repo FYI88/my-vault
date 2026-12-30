@@ -2,6 +2,10 @@
 
 Goal-level UML 2.5 use-case diagrams for the shipped My Vault desktop app. The source model is [`../../UML-MODEL.md`](../../UML-MODEL.md) §4; the diagrams were rendered with the `uml-use-case-diagram` skill's bundled `render_usecase.py`.
 
+For the showcase, use the [compact overview](00-my-vault-overview.svg) ([PNG](00-my-vault-overview.png), [PlantUML](00-my-vault-overview.puml)). It combines the major workflows from the seven detailed diagrams around the Vault Owner. File organization includes searching, filtering, and sorting. Workspace personalization covers themes, gallery layout, and animated ASCII backgrounds.
+
+Regenerate the overview with `python $RENDER 00-my-vault-overview.json --compact -o 00-my-vault-overview.svg --plantuml 00-my-vault-overview.puml`.
+
 ## Scope
 
 - **Current shipped behavior** in `pcvault/`: Electron 43 and Tauri v2 shells sharing `src/`.

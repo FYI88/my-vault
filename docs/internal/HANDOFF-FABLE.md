@@ -365,3 +365,9 @@ Append-friendly container v2, so saves stop rewriting the whole file (format cha
 - Every new surface follows strict CSP (no inline styles/handlers, no new deps), Lucide-style inline SVG only, both themes, and OS + manual reduced motion. `vault-crypto.mjs` and `container.mjs` untouched.
 - Verified: `node --check` on `renderer.js` and `ascii.mjs`; `npm test` 113 passing (18 crypto + 9 container + 14 journal + 72 `node:test`); ID reference check (no missing/duplicate IDs); no inline style/handler matches; `git diff --check` clean. Playwright/headless Chrome preview against the dev server with a mocked `window.vaultAPI` covered welcome, empty, palette, journal, secrets, generated secret, drop overlay and help in mono and cream themes with zero console errors/warnings (screenshots in temp, not committed). Not pushed.
 
+## 32. Animated ASCII scenery (astra/ascii-vault)
+
+- Added Summit, Constellation and Orbit. The welcome and lock screens cycle scenes with the same saved preference as the Settings picker. Canvas artwork in the shortcuts overlay, document fallback and vault empty state also animates.
+- A shared frame loop pauses when the document is hidden or reduced motion applies. Hidden canvases leave the loop. Switching to custom media destroys the previous canvas controller.
+- Verified 113 tests and checked scene motion, persistence, reduced motion, settings selection and the original particles option in an isolated Electron window. Built the portable Windows executable under `pcvault/dist/animated-showcase`.
+

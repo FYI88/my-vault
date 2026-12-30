@@ -1,18 +1,19 @@
 @startuml
+!include palette.iuml
 left to right direction
 skinparam packageStyle rectangle
-actor "Vault Owner" as owner
-actor "File System" as fs <<system>>
-actor "File Dialog" as dialog <<system>>
-actor "WebCrypto" as crypto <<system>>
+actor "Vault Owner" as owner #C9F0DF
+actor "File System" as fs <<system>> #E2E8F0
+actor "File Dialog" as dialog <<system>> #E2E8F0
+actor "WebCrypto" as crypto <<system>> #E2E8F0
 rectangle "My Vault" {
-  usecase "Import files via dialog" as import_dialog
-  usecase "Import files by drag-and-drop" as import_drop
-  usecase "Search files" as search
-  usecase "Reorder files" as reorder
-  usecase "Export decrypted copy" as export
-  usecase "Delete item" as delete_item
-  usecase "Delete originals" as delete_originals
+  usecase "Import files via dialog" as import_dialog #DCEBFF
+  usecase "Import files by drag-and-drop" as import_drop #DCEBFF
+  usecase "Search files" as search #DCEBFF
+  usecase "Reorder files" as reorder #DCEBFF
+  usecase "Export decrypted copy" as export #DCEBFF
+  usecase "Delete item" as delete_item #DCEBFF
+  usecase "Delete originals" as delete_originals #DCEBFF
 }
 owner -- import_dialog
 owner -- import_drop
@@ -31,4 +32,9 @@ import_dialog -- crypto
 import_drop -- crypto
 export -- crypto
 delete_originals .> import_dialog : <<extend>>
+legend right
+<back:#C9F0DF>      </back>  Vault owner (human actor)
+<back:#E2E8F0>      </back>  System actor (external or background)
+<back:#DCEBFF>      </back>  Goal family: Files: import, store, export
+endlegend
 @enduml

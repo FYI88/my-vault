@@ -1619,6 +1619,23 @@ body.ascii-scene.auth-screen #sceneNext {
   cursor:pointer;
 }
 #sceneNext .ic { width:17px; height:17px; }
+.ascii-scene-choice {
+  display:flex;
+  align-items:center;
+  gap:.65rem;
+  margin-top:.6rem;
+  font:.7rem 'JetBrains Mono', monospace;
+  color:var(--text);
+}
+.ascii-scene-choice select {
+  min-height:38px;
+  padding:0 .65rem;
+  border:1px solid var(--border-strong);
+  border-radius:9px;
+  background:var(--card);
+  color:var(--text);
+  font:inherit;
+}
 body.ascii-scene #sceneNext:hover { background:var(--text); color:var(--bg); }
 body.ascii-scene .screen-center {
   min-height:calc(100svh - 110px);

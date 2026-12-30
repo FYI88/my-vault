@@ -1,0 +1,43 @@
+﻿@startuml
+!include palette-v2.iuml
+skinparam dpi 512
+skinparam titleFontColor #245EA2
+title My Vault - Files: import, store, export
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner #C9F0DF
+actor "File System" as fs <<system>> #E2E8F0
+actor "File Dialog" as dialog <<system>> #E2E8F0
+actor "WebCrypto" as crypto <<system>> #E2E8F0
+rectangle "My Vault" #F7F9FC {
+  usecase "Import files via dialog" as import_dialog #DCEBFF
+  usecase "Import files by drag-and-drop" as import_drop #DCEBFF
+  usecase "Search files" as search #DCEBFF
+  usecase "Reorder files" as reorder #DCEBFF
+  usecase "Export decrypted copy" as export #DCEBFF
+  usecase "Delete item" as delete_item #DCEBFF
+  usecase "Delete originals" as delete_originals #DCEBFF
+}
+owner -- import_dialog
+owner -- import_drop
+owner -- search
+owner -- reorder
+owner -- export
+owner -- delete_item
+owner -- delete_originals
+import_dialog -- dialog
+export -- dialog
+import_dialog -- fs
+import_drop -- fs
+export -- fs
+delete_originals -- fs
+import_dialog -- crypto
+import_drop -- crypto
+export -- crypto
+delete_originals .> import_dialog : <<extend>>
+legend right
+<back:#C9F0DF>      </back>  Vault owner (human actor)
+<back:#E2E8F0>      </back>  System actor (external or background)
+<back:#DCEBFF>      </back>  Goal family: Files: import, store, export
+endlegend
+@enduml
