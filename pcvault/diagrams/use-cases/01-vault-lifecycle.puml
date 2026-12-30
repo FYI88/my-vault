@@ -1,25 +1,26 @@
 @startuml
+!include palette.iuml
 left to right direction
 skinparam packageStyle rectangle
-actor "Vault Owner" as owner
-actor "Inactivity Timer" as timer <<system>>
-actor "Desktop Shell" as shell <<system>>
-actor "File System" as fs <<system>>
-actor "File Dialog" as dialog <<system>>
-actor "WebCrypto" as crypto <<system>>
+actor "Vault Owner" as owner #C9F0DF
+actor "Inactivity Timer" as timer <<system>> #E2E8F0
+actor "Desktop Shell" as shell <<system>> #E2E8F0
+actor "File System" as fs <<system>> #E2E8F0
+actor "File Dialog" as dialog <<system>> #E2E8F0
+actor "WebCrypto" as crypto <<system>> #E2E8F0
 rectangle "My Vault" {
-  usecase "Create a vault" as create
-  usecase "Open a vault" as open
-  usecase "Unlock with passphrase" as unlock_pass
-  usecase "Recover with seed" as unlock_seed
-  usecase "Lock the vault" as lock
-  usecase "Auto-lock after inactivity" as auto_lock
-  usecase "Change passphrase" as change_pass
-  usecase "Rotate recovery seed" as rotate_seed
-  usecase "Back up the vault" as backup
-  usecase "Reveal vault file" as reveal
-  usecase "Forget vault path" as forget
-  usecase "Open settings" as settings
+  usecase "Create a vault" as create #FFE1BB
+  usecase "Open a vault" as open #FFE1BB
+  usecase "Unlock with passphrase" as unlock_pass #FFE1BB
+  usecase "Recover with seed" as unlock_seed #FFE1BB
+  usecase "Lock the vault" as lock #FFE1BB
+  usecase "Auto-lock after inactivity" as auto_lock #FFE1BB
+  usecase "Change passphrase" as change_pass #FFE1BB
+  usecase "Rotate recovery seed" as rotate_seed #FFE1BB
+  usecase "Back up the vault" as backup #FFE1BB
+  usecase "Reveal vault file" as reveal #FFE1BB
+  usecase "Forget vault path" as forget #FFE1BB
+  usecase "Open settings" as settings #FFE1BB
 }
 owner -- create
 owner -- open
@@ -46,4 +47,9 @@ unlock_pass -- crypto
 unlock_seed -- crypto
 change_pass -- crypto
 rotate_seed -- crypto
+legend right
+<back:#C9F0DF>      </back>  Vault owner (human actor)
+<back:#E2E8F0>      </back>  System actor (external or background)
+<back:#FFE1BB>      </back>  Goal family: Access, lock and recovery
+endlegend
 @enduml

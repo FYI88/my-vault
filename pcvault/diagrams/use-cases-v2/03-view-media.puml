@@ -1,0 +1,36 @@
+﻿@startuml
+!include palette-v2.iuml
+skinparam dpi 453
+skinparam titleFontColor #236878
+title My Vault - Viewing and presentation
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner #C9F0DF
+actor "Display / GPU" as display <<system>> #E2E8F0
+actor "Desktop Shell" as shell <<system>> #E2E8F0
+actor "WebCrypto" as crypto <<system>> #E2E8F0
+rectangle "My Vault" #F7F9FC {
+  usecase "Open media viewer" as open #D5EEF1
+  usecase "Navigate viewer" as navigate #D5EEF1
+  usecase "Zoom and pan photo" as zoom #D5EEF1
+  usecase "Toggle fullscreen" as fullscreen #D5EEF1
+  usecase "Play or pause video" as play #D5EEF1
+  usecase "Render PDF" as render_pdf #D5EEF1
+  usecase "View text document" as view_text #D5EEF1
+}
+owner -- open
+owner -- navigate
+owner -- fullscreen
+open -- display
+fullscreen -- shell
+open -- crypto
+zoom .> open : <<extend>>
+play .> open : <<extend>>
+render_pdf .> open : <<extend>>
+view_text .> open : <<extend>>
+legend right
+<back:#C9F0DF>      </back>  Vault owner (human actor)
+<back:#E2E8F0>      </back>  System actor (external or background)
+<back:#D5EEF1>      </back>  Goal family: Viewing and presentation
+endlegend
+@enduml

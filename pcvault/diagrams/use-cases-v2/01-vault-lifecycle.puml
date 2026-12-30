@@ -1,0 +1,58 @@
+﻿@startuml
+!include palette-v2.iuml
+skinparam dpi 330
+skinparam titleFontColor #7A4A10
+title My Vault - Access, lock and recovery
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner #C9F0DF
+actor "Inactivity Timer" as timer <<system>> #E2E8F0
+actor "Desktop Shell" as shell <<system>> #E2E8F0
+actor "File System" as fs <<system>> #E2E8F0
+actor "File Dialog" as dialog <<system>> #E2E8F0
+actor "WebCrypto" as crypto <<system>> #E2E8F0
+rectangle "My Vault" #F7F9FC {
+  usecase "Create a vault" as create #FFE1BB
+  usecase "Open a vault" as open #FFE1BB
+  usecase "Unlock with passphrase" as unlock_pass #FFE1BB
+  usecase "Recover with seed" as unlock_seed #FFE1BB
+  usecase "Lock the vault" as lock #FFE1BB
+  usecase "Auto-lock after inactivity" as auto_lock #FFE1BB
+  usecase "Change passphrase" as change_pass #FFE1BB
+  usecase "Rotate recovery seed" as rotate_seed #FFE1BB
+  usecase "Back up the vault" as backup #FFE1BB
+  usecase "Reveal vault file" as reveal #FFE1BB
+  usecase "Forget vault path" as forget #FFE1BB
+  usecase "Open settings" as settings #FFE1BB
+}
+owner -- create
+owner -- open
+owner -- unlock_pass
+owner -- unlock_seed
+owner -- lock
+owner -- change_pass
+owner -- rotate_seed
+owner -- backup
+owner -- reveal
+owner -- forget
+owner -- settings
+auto_lock -- timer
+auto_lock .> lock : <<extend>>
+reveal -- shell
+create -- fs
+open -- fs
+backup -- fs
+create -- dialog
+open -- dialog
+backup -- dialog
+create -- crypto
+unlock_pass -- crypto
+unlock_seed -- crypto
+change_pass -- crypto
+rotate_seed -- crypto
+legend right
+<back:#C9F0DF>      </back>  Vault owner (human actor)
+<back:#E2E8F0>      </back>  System actor (external or background)
+<back:#FFE1BB>      </back>  Goal family: Access, lock and recovery
+endlegend
+@enduml

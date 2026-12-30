@@ -1,13 +1,14 @@
 @startuml
+!include palette.iuml
 left to right direction
 skinparam packageStyle rectangle
-actor "Vault Owner" as owner
-actor "Display / GPU" as display <<system>>
+actor "Vault Owner" as owner #C9F0DF
+actor "Display / GPU" as display <<system>> #E2E8F0
 rectangle "My Vault" {
-  usecase "Toggle gallery" as toggle
-  usecase "Choose gallery style" as style
-  usecase "Adjust gallery grid" as grid
-  usecase "Open item from gallery" as open_item
+  usecase "Toggle gallery" as toggle #FFD7CB
+  usecase "Choose gallery style" as style #FFD7CB
+  usecase "Adjust gallery grid" as grid #FFD7CB
+  usecase "Open item from gallery" as open_item #FFD7CB
 }
 owner -- toggle
 owner -- style
@@ -19,4 +20,9 @@ grid -- display
 style .> toggle : <<extend>>
 grid .> toggle : <<extend>>
 open_item .> toggle : <<extend>>
+legend right
+<back:#C9F0DF>      </back>  Vault owner (human actor)
+<back:#E2E8F0>      </back>  System actor (external or background)
+<back:#FFD7CB>      </back>  Goal family: Gallery
+endlegend
 @enduml

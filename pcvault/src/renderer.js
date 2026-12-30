@@ -14,7 +14,7 @@ import { readRecordBytes, checkIndexedIntegrity } from './record-access.mjs';
 import { verifyRecordInWorker } from './integrity-client.mjs';
 import { MAX_VAULT_BYTES, WARN_VAULT_BYTES, vaultByteLength, importFits } from './vault-limits.mjs';
 import { initWormhole } from './wormhole.mjs';
-import { initAscii, observePrint, refreshPrints } from './ascii.mjs';
+import { ASCII_SCENES, configureAsciiMotion, initAscii, observePrint, refreshPrints } from './ascii.mjs';
 import { initParticles } from './particles.mjs';
 import { createPhantomGallery } from './phantom-gallery.mjs';
 import { createPhantomGalleryV2 } from './phantom-gallery-v2.mjs';
@@ -27,6 +27,7 @@ import {
 const $ = (id) => document.getElementById(id);
 const LS_IDLE = 'pcvault.idleMin';
 const LS_BG = 'pcvault.bg';
+const LS_ASCII_SCENE = 'pcvault.asciiScene';
 const LS_CHROME = 'pcvault.chrome'; // 'mac' (default) or 'win' — titlebar controls style
 const LS_THEME = 'pcvault.theme'; // 'mono' (default) or 'cream' — the whole-app look
 const LS_FONT = 'pcvault.font'; // optional local font override; 'default' follows the theme
@@ -286,6 +287,7 @@ function applyMotion() {
   let forced = false;
   try { forced = localStorage.getItem(LS_MOTION) === 'reduced'; } catch {}
   document.body.classList.toggle('reduce-motion', forced);
+  refreshPrints();
 }
 function renderMotionPills() {
   const mode = motionChoice();
@@ -3385,6 +3387,17 @@ function bgChoice() {
   return ['particles', 'image', 'video', 'wormhole'].includes(v) ? v : 'ascii';
 }
 
+function asciiChoice() {
+  const saved = localStorage.getItem(LS_ASCII_SCENE);
+  return ASCII_SCENES.includes(saved) ? saved : ASCII_SCENES[0];
+}
+
+function selectAsciiScene(scene) {
+  localStorage.setItem(LS_ASCII_SCENE, scene);
+  bgCtrl?.setScene?.(scene);
+  renderBgPills();
+}
+
 function bgCustom() {
   return localStorage.getItem(LS_BG) === 'image' || localStorage.getItem(LS_BG) === 'video';
 }
@@ -3392,6 +3405,11 @@ function bgCustom() {
 function renderBgPills() {
   const choice = bgChoice();
   const custom = bgCustom();
+  $('asciiSceneRow').hidden = choice !== 'ascii';
+  $('asciiScene').value = asciiChoice();
+  const sceneName = $('asciiScene').selectedOptions[0].textContent;
+  $('sceneLabel').textContent = sceneName;
+  $('sceneNext').setAttribute('aria-label', `Change ASCII scene. Current scene: ${sceneName}`);
   document.querySelectorAll('#bgPills .vault-pill').forEach((p) => {
     const on = p.dataset.bg === choice;
     p.classList.toggle('on', on);
@@ -3556,6 +3574,8 @@ async function applyShield() {
 function mountBackground() {
   document.body.classList.toggle('ascii-scene', bgChoice() === 'ascii');
   teardownBgMedia();
+  bgCtrl?.destroy?.();
+  bgCtrl = null;
   // Custom media needs the desktop bridge (bytes come from main). Without it,
   // calling mountCustomBackground() → mountBackground() looped forever and
   // blew the stack (RangeError on boot in the browser preview, and any custom
@@ -3565,12 +3585,12 @@ function mountBackground() {
     mountCustomBackground();
     return;
   }
-  if (bgCtrl) bgCtrl.destroy?.();
   const canvas = $('authBg');
   if (!canvas) { bgCtrl = null; return; }
   canvas.style.display = 'block';
-  const backgrounds = { ascii: initAscii, particles: initParticles, wormhole: initWormhole };
-  bgCtrl = (backgrounds[bgChoice()] || initWormhole)(canvas);
+  const choice = bgChoice();
+  bgCtrl = choice === 'ascii' ? initAscii(canvas, asciiChoice())
+    : choice === 'particles' ? initParticles(canvas) : initWormhole(canvas);
   const active = document.querySelector('.screen.active');
   bgCtrl.setActive(!!active && AUTH_SCREENS.has(active.id.replace('screen-', '')));
 }
@@ -3753,7 +3773,11 @@ function wire() {
 
   wireReorder();
   wireWindowDrop(); // file drops land anywhere on the window, not just the grid
-  $('sceneNext').addEventListener('click', () => bgCtrl?.shuffle?.());
+  $('sceneNext').addEventListener('click', () => {
+    const next = (ASCII_SCENES.indexOf(asciiChoice()) + 1) % ASCII_SCENES.length;
+    selectAsciiScene(ASCII_SCENES[next]);
+  });
+  $('asciiScene').addEventListener('change', (event) => selectAsciiScene(event.target.value));
   observePrint($('emptyPrint'), 0);
   observePrint($('viewerPrint'), 1);
   $('browseFiles').addEventListener('click', () => runAction('add-files'));
@@ -4500,6 +4524,7 @@ async function boot() {
   applyTheme(themeChoice());
   applyFont(fontChoice());
   applyChrome(chromeChoice());
+  configureAsciiMotion(reducedMotion);
   applyMotion();
   applyShield();
   ensureIO();

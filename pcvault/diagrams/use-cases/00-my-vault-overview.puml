@@ -1,0 +1,23 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+actor "Vault Owner" as owner
+rectangle "My Vault desktop app" {
+  usecase "Secure and recover the vault" as access
+  usecase "Back up the vault" as backup
+  usecase "Import and export files" as transfer
+  usecase "Find and organize files" as organize
+  usecase "Preview and browse files" as view
+  usecase "Keep a journal and track time" as journal
+  usecase "Generate and manage secrets" as secrets
+  usecase "Personalize the workspace" as appearance
+}
+owner -- access
+owner -- backup
+owner -- transfer
+owner -- organize
+owner -- view
+owner -- journal
+owner -- secrets
+owner -- appearance
+@enduml

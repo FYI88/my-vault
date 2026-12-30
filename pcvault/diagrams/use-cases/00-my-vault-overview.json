@@ -1,0 +1,77 @@
+{
+  "system": "My Vault desktop app",
+  "actors": [
+    {
+      "id": "owner",
+      "name": "Vault Owner"
+    }
+  ],
+  "use_cases": [
+    {
+      "id": "access",
+      "name": "Secure and recover the vault"
+    },
+    {
+      "id": "backup",
+      "name": "Back up the vault"
+    },
+    {
+      "id": "transfer",
+      "name": "Import and export files"
+    },
+    {
+      "id": "organize",
+      "name": "Find and organize files"
+    },
+    {
+      "id": "view",
+      "name": "Preview and browse files"
+    },
+    {
+      "id": "journal",
+      "name": "Keep a journal and track time"
+    },
+    {
+      "id": "secrets",
+      "name": "Generate and manage secrets"
+    },
+    {
+      "id": "appearance",
+      "name": "Personalize the workspace"
+    }
+  ],
+  "relations": [
+    {
+      "from": "owner",
+      "to": "access"
+    },
+    {
+      "from": "owner",
+      "to": "backup"
+    },
+    {
+      "from": "owner",
+      "to": "transfer"
+    },
+    {
+      "from": "owner",
+      "to": "organize"
+    },
+    {
+      "from": "owner",
+      "to": "view"
+    },
+    {
+      "from": "owner",
+      "to": "journal"
+    },
+    {
+      "from": "owner",
+      "to": "secrets"
+    },
+    {
+      "from": "owner",
+      "to": "appearance"
+    }
+  ]
+}

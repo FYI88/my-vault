@@ -52,9 +52,9 @@
 </div>
 
 
-<button id="sceneNext" aria-label="Next ASCII landscape" title="Next ASCII landscape">
+<button id="sceneNext" aria-label="Change ASCII scene" title="Next ASCII scene">
   <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2 19 9 6l5 9 3-5 5 9Z"/><circle cx="16" cy="5" r="2"/></svg>
-  next landscape
+  <span id="sceneLabel">Summit</span><span aria-hidden="true">›</span>
 </button>
 <div class="wrap" id="app">
 
@@ -508,6 +508,14 @@
         <button class="vault-pill" data-bg="image">image</button>
         <button class="vault-pill" data-bg="video">video</button>
       </div>
+      <label id="asciiSceneRow" class="ascii-scene-choice" hidden>
+        ASCII scene
+        <select id="asciiScene">
+          <option value="summit">Summit</option>
+          <option value="constellation">Constellation</option>
+          <option value="orbit">Orbit</option>
+        </select>
+      </label>
       <div class="vault-bg-custom" id="bgCustom" hidden>
         <button class="add-btn small" id="bgChoose">choose a file…</button>
         <button class="add-btn ghost small" id="bgClear" hidden>remove</button>
