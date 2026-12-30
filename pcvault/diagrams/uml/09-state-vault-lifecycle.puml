@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 hide empty description
 skinparam defaultFontSize 11
 title SM-01 Vault lifecycle — state machine

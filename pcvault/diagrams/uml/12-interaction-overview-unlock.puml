@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 skinparam defaultFontSize 12
 title IOD-03 Unlock — interaction overview
 

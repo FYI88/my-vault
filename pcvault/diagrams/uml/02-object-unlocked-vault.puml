@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 skinparam objectFontSize 11
 title My Vault — object snapshot A: unlocked vault (OBJ-01…OBJ-18)
 

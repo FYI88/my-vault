@@ -1,5 +1,4 @@
 @startuml
-!pragma layout smetana
 skinparam objectFontSize 11
 title COM-01 Unlock collaboration
 
