@@ -3,7 +3,6 @@ import { phantom } from './phantom-flow.js';
 import sheetURL from './japan.png';
 const $ = id => document.getElementById(id);
 const frame = document.querySelector('iframe');
-const dialog = document.querySelector('dialog');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let paused = reduced.matches;
 let scene=0;
