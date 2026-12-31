@@ -20,7 +20,7 @@ import { initWormhole } from './wormhole.mjs';
 import { ASCII_SCENES, configureAsciiMotion, initAscii, observePrint, refreshPrints } from './ascii.mjs';
 import { initParticles } from './particles.mjs';
 import { createPhantomGallery } from './phantom-gallery.mjs';
-import { createDriftWall } from './drift-wall.mjs';
+import { createPhotoGrid } from './photo-grid.mjs';
 import { parseOtp, otpCode } from './otp.mjs';
 import { createSky } from './sky.mjs';
 import { createPhotoView, createPlayer, createPdfView } from './viewer.mjs';
@@ -77,7 +77,7 @@ const state = {
   rotateStaged: null,// staged manifest — swaps live only on confirm
   idleTimer: null,
   galleryMode: false, // full-screen gallery view
-  galleryStyle: null, // controller for the active gallery style (phantom/drift)
+  galleryStyle: null, // controller for the active gallery style (phantom/grid)
   galleryKind: null,  // name of the active gallery style
   galleryItems: [],   // the items handed to the active gallery controller
   journalTab: false,    // Journal tab active (vs Vault)
@@ -2025,7 +2025,7 @@ function lifeStats(dobStr, expectancy) {
 
 // ---- full-screen gallery (style-agnostic) ----
 // Two controller styles share one item contract: phantom (the WebGL photo
-// dome) and drift (React Bits port, plain DOM). Both take the same array of
+// dome) and grid (plain scrolling DOM). Both take the same array of
 // decrypted items and report clicks back through onItemClick.
 // The gallery style is stored INSIDE the vault file (manifest.prefs.galleryStyle)
 // so it travels with the vault — open the same .cvault on another PC and it
@@ -2034,7 +2034,7 @@ function lifeStats(dobStr, expectancy) {
 // stored pick (if any) is folded into the file.
 function galleryStyleChoice() {
   const saved = state.manifest?.prefs?.galleryStyle || localStorage.getItem(LS_GALLERY);
-  return saved === 'drift' ? 'drift' : 'phantom'; // older phantom versions open as the current one
+  return saved === 'grid' || saved === 'drift' ? 'grid' : 'phantom'; // retired styles open as the nearest current one
 }
 
 // Fold the legacy machine-local pick into the vault file on first unlock so it
@@ -2076,22 +2076,8 @@ function makeGalleryController(kind) {
     reduced: () => reducedMotion() || viewerOpen(), // rest while a file covers the wall
     onItemClick: (item) => openItem(item.id),
   });
-  // Without WebGL2 the plain-DOM wall still works.
-  return phantom || createDriftWall(host, {
-    columnsMin: 2,
-    tileWidth: 220,
-    tileHeight: 150,
-    gap: 16,
-    speed: 42,
-    direction: 'up',
-    variance: 0.45,
-    parallax: 0.6,
-    lift: 64,
-    fade: 0.6,
-    dim: 0.55,
-    overlayColor: ground,
-    onItemClick: (id) => openItem(id),
-  });
+  // Without WebGL2 the plain grid still works.
+  return phantom || createPhotoGrid(host, { onItemClick: (id) => openItem(id) });
 }
 
 // Destroy any active gallery controller so the host is clean for a rebuild.
@@ -2236,13 +2222,9 @@ async function populateGallery() {
       publish(rec.id, url);
     } catch { /* stays dark */ }
   }
-  // The phantom wall picks up each thumbUrl as it lands. The drift wall bakes img.src
-  // at tile-build time, so thumbnails that landed mid-hydrate would stay dark
-  // until a rebuild — rebuild it once after hydration so they appear.
-  if (hydrated && state.galleryKind === 'drift') {
-    if (!alive()) { hideGalleryProgress(); return; }
-    state.galleryStyle.setItems(items);
-  }
+  // The phantom wall notices each thumbUrl as it lands.
+  // The grid builds its images once, so give it the finished previews.
+  if (hydrated && alive() && $('phantomGallery').classList.contains('photo-grid')) state.galleryStyle.setItems(items);
 }
 
 function toggleGallery() {

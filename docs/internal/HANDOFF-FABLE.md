@@ -430,3 +430,11 @@ Append-friendly container v2, so saves stop rewriting the whole file (format cha
 - Version is 0.3.0 in the app, Tauri and Cargo files. The landing download now points to v0.3.0, so publish that release before hosting the page.
 - Run `npm ci` before `npm run dist`: a stale `node_modules` silently packaged Electron 45.7.0 instead of 45.8.2.
 - The portable exe was opened twice on a synthetic vault: unlock, photo, import and journal, with a forced kill between runs. Not checked: real vaults, Tauri.
+
+## 41. Licensing and policies, 0.3.1 (2026-12-31, duo/fix/licensing-and-policies)
+
+- `drift-wall.mjs` was a port of React Bits code (MIT with Commons Clause, no redistribution of ports). Removed. `photo-grid.mjs` is new code; saved `drift` settings open it.
+- Removed the unused Framer port at `pcvault/phantom-gallery.mjs`. Both files remain in Git history and in releases up to 0.3.0.
+- Wormhole and particles are MIT-based and now credited in `THIRD_PARTY_NOTICES.md`. License, notices and policies ship inside the app package.
+- Spellcheck is off: Electron can download dictionaries. A complete network log of two short sessions showed no outside hosts.
+- Update `PRIVACY.md` whenever storage or network behaviour changes.

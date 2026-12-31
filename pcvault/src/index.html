@@ -75,7 +75,7 @@
   <section id="screen-create" class="screen screen-center">
     <div class="vault-screen">
       <h1 class="vault-wordmark brand-wordmark">my vault</h1>
-      <p class="vault-sub">choose a passphrase you'll remember</p>
+      <p class="vault-sub">choose a passphrase you'll remember.<br>nobody can reset it for you.</p>
       <form id="createForm" class="vault-form" autocomplete="off">
         <input type="password" id="createPass" class="vault-input" data-meter="createMeter" placeholder="passphrase" aria-label="Passphrase" autocomplete="new-password" required>
         <div class="vault-meter" id="createMeter"><i></i><i></i><i></i><i></i></div>
@@ -479,7 +479,7 @@
       <p class="vault-sub">how unlocked files look in full-screen gallery view.</p>
       <div class="vault-pills" id="galleryStylePills">
         <button class="vault-pill" data-gallery="phantom">phantom</button>
-        <button class="vault-pill" data-gallery="drift">drift</button>
+        <button class="vault-pill" data-gallery="grid">grid</button>
       </div>
       <div class="pg-grid-settings hidden" id="pgGridSettings">
         <div class="pg-setting-row">
@@ -578,6 +578,11 @@
         <button id="backupBtn" class="add-btn">back up a copy…</button>
       </div>
       <p class="vault-ok" id="backupOk"></p>
+    </div>
+
+    <div class="vault-sec-card">
+      <h3 class="vault-sec-title">about</h3>
+      <p class="vault-sub">free, open-source software under the MIT license, provided as is with no warranty. it has not been independently audited, so keep a backup on another device. the app collects nothing.</p>
     </div>
       </div>
     </section>

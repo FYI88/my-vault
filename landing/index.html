@@ -42,7 +42,7 @@
     <h1>Everything private, in one file.</h1>
     <p>Photos, journal and passwords, encrypted on your own PC. No account and no cloud.</p>
     <div class="actions">
-      <a class="btn" href="https://github.com/FYI88/my-vault/releases/download/v0.3.0/vault-portable.exe">Download for Windows <span aria-hidden="true">↓</span></a>
+      <a class="btn" href="https://github.com/FYI88/my-vault/releases/download/v0.3.1/vault-portable.exe">Download for Windows <span aria-hidden="true">↓</span></a>
       <a class="btn ghost" href="#sample">Open the sample vault <span aria-hidden="true">→</span></a>
     </div>
   </div>
@@ -57,7 +57,7 @@
     <canvas id="seal" aria-hidden="true"></canvas>
     <div class="steps">
       <div><h2>Everything you’d rather keep to yourself.</h2><p>Drop it in: photos, pages, passwords. Each item is locked with its own key.</p></div>
-      <div><h2>Sealed, it’s noise.</h2><p>One file on your disk. Without your passphrase there is nothing in it to read.</p></div>
+      <div><h2>Sealed, it’s noise.</h2><p>One file on your disk. Without your passphrase or recovery words, your photos, words and file names can’t be read.</p></div>
       <div><h2>Unlock it, and it’s all in place.</h2><p>Keep scrolling. The next window is the real app.</p></div>
     </div>
   </div>
@@ -121,7 +121,8 @@
     <details open><summary>What if I forget my passphrase?</summary><p>Use the 12 recovery words you wrote down when you created the vault. Without the passphrase or those words, nobody can open it, and that includes us.</p></details>
     <details><summary>Where does my vault live?</summary><p>Wherever you put it: a folder, an external drive, a USB stick. It is a single .cvault file.</p></details>
     <details><summary>How do I back it up?</summary><p>In Settings, choose “back up a copy” and save it to another drive. The copy is encrypted too.</p></details>
-    <details><summary>Why might Windows warn me?</summary><p>The app isn't code-signed yet, so SmartScreen may stop it the first time. You can check your download against the <a href="https://github.com/FYI88/my-vault/releases/download/v0.3.0/vault-portable.exe.sha256">published SHA-256</a>.</p></details>
+    <details><summary>Why might Windows warn me?</summary><p>The app isn't code-signed yet, so SmartScreen may stop it the first time. You can check your download against the <a href="https://github.com/FYI88/my-vault/releases/download/v0.3.1/vault-portable.exe.sha256">published SHA-256</a>.</p></details>
+    <details><summary>Has it been audited?</summary><p>No. It uses standard encryption and the code is open to inspect, but no outside firm has reviewed it. Keep a backup on another device.</p></details>
     <details><summary>Can I get my files back out?</summary><p>Yes. Open a file and choose Export to save a normal, decrypted copy.</p></details>
   </div>
 </section>
@@ -135,11 +136,21 @@
     </svg>
     <h2>You hold the missing piece.</h2>
     <div class="actions">
-      <a class="btn" id="get" href="https://github.com/FYI88/my-vault/releases/download/v0.3.0/vault-portable.exe">Download for Windows <span aria-hidden="true">↓</span></a>
+      <a class="btn" id="get" href="https://github.com/FYI88/my-vault/releases/download/v0.3.1/vault-portable.exe">Download for Windows <span aria-hidden="true">↓</span></a>
     </div>
-    <p>v0.3.0, 113 MB, 64-bit. One portable file, nothing to install.</p>
+    <p>v0.3.1, 113 MB, 64-bit. One portable file, nothing to install.</p>
   </div>
 </section>
 </main>
+<footer>
+  <p>Free and open source, provided as is, without warranty.</p>
+  <nav aria-label="Legal">
+    <a href="https://github.com/FYI88/my-vault/blob/master/PRIVACY.md">Privacy</a>
+    <a href="https://github.com/FYI88/my-vault/blob/master/DISCLAIMER.md">Disclaimer</a>
+    <a href="https://github.com/FYI88/my-vault/blob/master/LICENSE">License</a>
+    <a href="https://github.com/FYI88/my-vault/blob/master/THIRD_PARTY_NOTICES.md">Credits</a>
+    <a href="https://github.com/FYI88/my-vault/blob/master/SECURITY.md">Report a security problem</a>
+  </nav>
+</footer>
 </body>
 </html>
