@@ -468,7 +468,7 @@ function ensureHelpOverlay() {
       <p class="vault-sub shortcuts-help-note">Shortcuts work when unlocked. Ctrl/Cmd both work on Mac.</p>
     </div>`;
   document.body.appendChild(el);
-  observePrint($('helpPrint'), 2);
+  observePrint($('helpPrint'), 3);
   el.addEventListener('cancel', (e) => { e.preventDefault(); hideHelp(); });
   el.addEventListener('close', () => { el.classList.add('hidden'); });
   el.addEventListener('click', (e) => { if (e.target === el) hideHelp(); });
@@ -3797,7 +3797,7 @@ function wire() {
   });
   $('asciiScene').addEventListener('change', (event) => selectAsciiScene(event.target.value));
   observePrint($('emptyPrint'), 0);
-  observePrint($('viewerPrint'), 1);
+  observePrint($('viewerPrint'), 2);
   $('browseFiles').addEventListener('click', () => runAction('add-files'));
   $('fileType').addEventListener('change', renderGrid);
   $('fileSort').addEventListener('change', renderGrid);

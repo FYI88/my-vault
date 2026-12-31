@@ -1600,7 +1600,9 @@ body.auth-screen.ascii-scene .title-center { display:none; }
 body.ascii-scene #authBg {
   filter:none;
   opacity:1;
-  mask-image:linear-gradient(to right, transparent 39%, #000 59%);
+  /* clear of the form on the left and the window controls along the top */
+  mask-image:linear-gradient(to right, transparent 37%, #000 53%), linear-gradient(transparent 34px, #000 96px);
+  mask-composite:intersect;
 }
 body.ascii-scene.auth-screen #sceneNext {
   position:fixed;
@@ -1670,7 +1672,7 @@ body.ascii-scene .vault-error:empty { display:none; }
 @media(max-width:850px), (max-height:550px) {
   body.ascii-scene .screen-center { justify-content:center; padding:0 0 3rem; }
   body.ascii-scene .screen-center .vault-screen { width:min(100%,380px); padding:1.25rem; background:var(--bg); border-radius:16px; }
-  body.ascii-scene #authBg { mask-image:none; }
+  body.ascii-scene #authBg { mask-image:linear-gradient(transparent 34px, #000 96px); }
   body.ascii-scene.auth-screen #sceneNext { bottom:.45rem; right:.65rem; }
 }
 
