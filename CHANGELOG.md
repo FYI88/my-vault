@@ -5,7 +5,7 @@ All notable changes to My Vault are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.2] - 2026-12-31
 
 ### Added
 
@@ -120,6 +120,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Media viewer, masonry grid, search, auto-lock, and EXIF stripping.
 - Android companion pre-release.
 
+[0.3.2]: https://github.com/FYI88/my-vault/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/FYI88/my-vault/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/FYI88/my-vault/compare/v0.2.1...v0.3.0
 [0.2.0]: https://github.com/FYI88/my-vault/compare/v0.1.0...v0.2.0
