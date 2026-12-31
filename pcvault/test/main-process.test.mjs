@@ -16,7 +16,7 @@ function harness() {
   let clipboardUnavailable = false;
   const formats = new Map();
   const electron = {
-    app: { on: (name, fn) => events.set(name, fn), whenReady: () => ({ then() {} }), getPath: () => 'userdata' },
+    app: { on: (name, fn) => events.set(name, fn), requestSingleInstanceLock: () => true, whenReady: () => ({ then() {} }), getPath: () => 'userdata' },
     protocol: { registerSchemesAsPrivileged() {} },
     ipcMain: { on() {}, handle: (name, fn) => handlers.set(name, fn) },
     clipboard: {
