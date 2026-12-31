@@ -9,8 +9,9 @@ import { verifyRecordInWorker } from '../src/integrity-client.mjs';
 import * as journalModel from '../src/journal.mjs';
 import {
   MAX_VAULT_BYTES, WARN_VAULT_BYTES, INDEXED_MAX_VAULT_BYTES, INDEXED_WARN_VAULT_BYTES,
-  vaultByteLength, recordByteLength, importFits,
+  vaultByteLength, recordByteLength, importFits, importSpace,
 } from '../src/vault-limits.mjs';
+import { openBackupKey, checkBackupItems, describeBackup } from '../src/backup-check.mjs';
 
 // Evaluate the entire renderer without booting Electron. Only imports and the
 // boot entry point are replaced; tests exercise the real async UI functions.
@@ -48,7 +49,8 @@ function harness(overrides = {}) {
     readRecordBytes, checkIndexedIntegrity,
     verifyRecordInWorker,
     MAX_VAULT_BYTES, WARN_VAULT_BYTES, INDEXED_MAX_VAULT_BYTES, INDEXED_WARN_VAULT_BYTES,
-    vaultByteLength, recordByteLength, importFits,
+    vaultByteLength, recordByteLength, importFits, importSpace,
+    openBackupKey, checkBackupItems, describeBackup,
     unwrapItemKey: async () => ({}), decText: async () => 'private.txt',
     decBytes: async () => new TextEncoder().encode('PRIVATE'),
     vaultWipeRaw: (bytes) => bytes?.fill(0), emptyYear: (year) => ({ year, days: {} }),
@@ -590,4 +592,63 @@ test('an armed delete does not carry over to the next file', async () => {
   assert.notEqual(h.element('itemDeleteBtn').dataset.arm, '1');
   await h.handleDelete();
   assert.equal(h.state.items.length, 2, 'the first click on a new file only arms it');
+});
+
+// Stands in for the modal: records what was shown and gives a scripted answer.
+function noticeHarness(overrides = {}, answer = null) {
+  const h = harness(overrides);
+  const shown = [];
+  h.context.fakeNotice = { open: false, close() {}, show: async (message) => { shown.push(message); return answer; } };
+  vm.runInContext(`notice = fakeNotice; toast = () => {}; renderGrid = () => {}; saveVault = async () => {};
+    stripExif = async () => { throw new Error('not an image'); };
+    encryptFile = async (kind, mime, name) => ({ id: name, kind });`, h.context);
+  return { ...h, shown };
+}
+const doc = (name, size = 1) => ({ name, size, type: 'application/pdf', arrayBuffer: async () => new ArrayBuffer(1) });
+
+test('a mixed import lists every file with its outcome and reason', async () => {
+  const h = noticeHarness();
+  const gone = Object.assign(async () => { throw new Error('gone'); }, { fileName: 'gone.pdf', fileSize: 1 });
+  await h.handleFiles([doc('good.pdf'), gone, { name: 'broken.heic', size: 1, type: 'image/heic' }, doc('huge.mp4', 3 * 1024 ** 3)],
+    null, [{ name: 'full.mp4', status: 'skipped', reason: 'the vault is at its size limit' }]);
+  assert.equal(h.shown.length, 1);
+  assert.equal(h.shown[0].title, '1 added, 4 not added');
+  const groups = Object.fromEntries(Array.from(h.shown[0].groups, (g) => [g.label, Array.from(g.rows, (r) => [r.name, r.note])]));
+  assert.deepEqual(groups.added, [['good.pdf', '']]);
+  assert.deepEqual(groups.failed.map((r) => r[0]), ['gone.pdf', 'broken.heic']);
+  assert.match(groups.failed[0][1], /couldn't be read/);
+  assert.match(groups.failed[1][1], /image/);
+  assert.deepEqual(groups.skipped, [['full.mp4', 'the vault is at its size limit'], ['huge.mp4', 'over the 2 GB limit for one file']]);
+});
+
+test('files whose save failed are reported and taken back out of the vault', async () => {
+  const h = noticeHarness();
+  vm.runInContext("saveVault = async () => { throw new Error('disk full'); };", h.context);
+  h.state.items = [{ id: 'kept', kind: 'doc' }];
+  await h.handleFiles([doc('a.pdf', 300 * 1024 ** 2), doc('b.pdf')], ['a', 'b']);
+  assert.deepEqual(Array.from(h.state.items, (r) => r.id), ['kept']);
+  assert.equal(h.state.nameCache.size, 0);
+  assert.equal(h.state.pendingOriginals.length, 0, 'originals of unsaved files are never offered for deletion');
+  assert.equal(h.shown.at(-1).title, 'nothing was added');
+  assert.deepEqual(Array.from(h.shown.at(-1).groups[0].rows, (r) => r.name), ['a.pdf', 'b.pdf']);
+});
+
+test('an import that cannot fit on the drive stops before reading anything', async () => {
+  let read = false;
+  const h = noticeHarness({ window: { vaultAPI: { vaultSpace: async () => ({ free: 1024, drive: 'C:' }) } } });
+  await h.handleFiles([{ ...doc('a.pdf', 1024 ** 2), arrayBuffer: async () => { read = true; return new ArrayBuffer(1); } }]);
+  assert.equal(h.shown[0].title, 'not enough disk space');
+  assert.equal(read, false);
+  assert.equal(h.state.items.length, 0);
+});
+
+test('a large import shows the space it needs and respects cancel', async () => {
+  const space = { window: { vaultAPI: { vaultSpace: async () => ({ free: 900 * 1024 ** 3, drive: 'C:' }) } } };
+  const no = noticeHarness(space);
+  await no.handleFiles([doc('a.pdf', 300 * 1024 ** 2)]);
+  assert.match(no.shown[0].lines[0], /temporary space.*free on C:/);
+  assert.equal(no.state.items.length, 0);
+  const yes = noticeHarness(space, 'add');
+  await yes.handleFiles([doc('a.pdf', 300 * 1024 ** 2)]);
+  assert.equal(yes.state.items.length, 1);
 });

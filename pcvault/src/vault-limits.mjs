@@ -6,6 +6,18 @@ export const INDEXED_MAX_VAULT_BYTES = 20 * 1024 ** 3;
 export const INDEXED_WARN_VAULT_BYTES = 18 * 1024 ** 3;
 export const READ_FILE_LIMIT = 2 ** 31 - 1;
 const encoder = new TextEncoder();
+// Imports at least this big show the space they need first.
+export const LARGE_IMPORT_BYTES = 256 * 1024 ** 2;
+const SAVE_MARGIN_BYTES = 16 * 1024 ** 2; // undo file, metadata and encryption overhead
+
+// New files are normally appended. A save that has to rewrite the vault also needs
+// room for a second copy, so `peak` is the most an import can use while it runs.
+export function importSpace(currentBytes, addBytes, freeBytes) {
+  const needed = addBytes + SAVE_MARGIN_BYTES;
+  const peak = currentBytes + needed;
+  const fits = freeBytes >= needed;
+  return { needed, peak, fits, tight: freeBytes < peak, ask: !fits || addBytes >= LARGE_IMPORT_BYTES };
+}
 
 export function recordByteLength({ photo, ...metadata }) {
   return 4 + encoder.encode(JSON.stringify(metadata)).length + (photo?.length ?? metadata.photoLen ?? 0);

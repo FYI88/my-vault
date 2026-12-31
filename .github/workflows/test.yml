@@ -37,7 +37,7 @@ jobs:
       - name: Syntax check
         shell: pwsh
         run: |
-          $files = @('main.js', 'preload.js', 'vault-store.js', 'vault-header.js', 'vault-journal.js')
+          $files = @('main.js', 'preload.js', 'vault-store.js', 'vault-header.js', 'vault-journal.js', 'vault-safety.js')
           $files += Get-ChildItem -Path src -Recurse -File | Where-Object { $_.Extension -in '.js', '.mjs' } | ForEach-Object { $_.FullName }
           foreach ($file in $files) {
             node --check $file
