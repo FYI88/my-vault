@@ -10,6 +10,7 @@
 <body>
 
 <canvas id="authBg" aria-hidden="true"></canvas>
+<canvas id="sky" aria-hidden="true" hidden></canvas>
 <!-- thin titlebar: macOS-style traffic lights + the app header in one strip
      (Electron is frameless; the page draws the window chrome itself). -->
 <div class="titlebar" id="titlebar" data-tauri-drag-region>
@@ -346,74 +347,80 @@
   </section>
 
   <!-- immersive item viewer (photo / video / doc) — full-bleed stage, floating HUD -->
-  <div id="itemOverlay" class="item-overlay hidden">
-    <canvas id="viewerPrint" aria-hidden="true"></canvas>
-    <div class="viewer-stage" id="viewerStage">
-      <img id="itemImg" class="hidden" alt="">
-      <video id="itemVideo" class="hidden" controls playsinline preload="metadata"></video>
-      <button id="viewerPlay" class="viewer-play hidden" aria-label="play" title="play">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-      </button>
-      <div id="itemPdf" class="item-pdf hidden">
-        <div class="pdf-bar">
-          <button id="pdfPrev" class="icon-btn" aria-label="previous page" title="previous page">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-          </button>
-          <span class="pdf-page" id="pdfPageLabel">page 1 of 1</span>
-          <button id="pdfNext" class="icon-btn" aria-label="next page" title="next page">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-          </button>
-          <span class="pdf-bar-gap"></span>
-          <button id="pdfZoomOut" class="icon-btn" aria-label="zoom out" title="zoom out">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </button>
-          <span class="pdf-zoom" id="pdfZoomLabel">100%</span>
-          <button id="pdfZoomIn" class="icon-btn" aria-label="zoom in" title="zoom in">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </button>
-        </div>
-        <div class="pdf-scroll" id="pdfScroll">
-          <canvas id="pdfCanvas" width="1" height="1"></canvas>
+  <div id="itemOverlay" class="item-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="itemTitle">
+    <header class="vw-bar vw-top">
+      <div class="vw-side">
+        <button id="itemBackBtn" class="vw-btn" type="button" aria-label="back" title="back (Esc)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <div class="vw-name">
+          <h1 id="itemTitle"></h1>
+          <p id="itemDate"></p>
         </div>
       </div>
-      <div id="itemText" class="item-text hidden"><pre id="itemTextContent"></pre></div>
+      <div class="vw-group">
+        <button id="viewerPrevBtn" class="vw-btn" type="button" aria-label="previous file" title="previous file (←)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+        <span class="vw-text" id="viewerCount"></span>
+        <button id="viewerNextBtn" class="vw-btn" type="button" aria-label="next file" title="next file (→)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="vw-side vw-end">
+        <button id="viewerFullscreenBtn" class="vw-btn" type="button" aria-label="fullscreen" title="fullscreen (F)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+        <button id="itemExportBtn" class="vw-btn" type="button" aria-label="export a copy" title="export a copy (Ctrl+E)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
+        <button id="itemDeleteBtn" class="vw-btn vw-word" type="button" title="delete (Del)">Delete</button>
+      </div>
+    </header>
+
+    <div class="viewer-stage" id="viewerStage" tabindex="-1">
+      <img id="itemImg" class="hidden" alt="">
+      <video id="itemVideo" class="hidden" playsinline preload="metadata"></video>
+      <button id="viewerPlay" class="viewer-play hidden" type="button" aria-label="play" title="play (Space)">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+      </button>
+      <div id="itemPdf" class="item-pdf hidden" tabindex="0" aria-label="PDF pages"></div>
+      <div id="itemText" class="item-text hidden" tabindex="0"><pre id="itemTextContent"></pre></div>
       <div id="itemDocInfo" class="hidden">
         <div class="doc-icon" id="docIcon"></div>
-        <p class="doc-name serif" id="docName"></p>
+        <p class="doc-name" id="docName"></p>
         <p class="vault-item-meta" id="docMeta"></p>
       </div>
+      <p class="vw-note hidden" id="viewerBusy" role="status">Opening…</p>
+      <p class="vw-note hidden" id="itemErr" role="alert"></p>
     </div>
 
-    <div class="viewer-hud viewer-top" id="viewerTop">
-      <button id="itemBackBtn" class="hud-btn" aria-label="back" title="back (Esc)">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-      </button>
-      <div class="viewer-title-wrap">
-        <h1 id="itemTitle" class="viewer-title"></h1>
-        <p class="viewer-date" id="itemDate"></p>
+    <footer class="vw-bar vw-tools hidden" id="viewerTools">
+      <div class="vw-group hidden" id="photoTools">
+        <button id="photoZoomOut" class="vw-btn" type="button" aria-label="zoom out" title="zoom out (-)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <span class="vw-text" id="photoZoomLabel">100%</span>
+        <button id="photoZoomIn" class="vw-btn" type="button" aria-label="zoom in" title="zoom in (+)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="photoFit" class="vw-btn vw-word" type="button" title="fit to window (0)">Fit</button>
+        <button id="photoActual" class="vw-btn vw-word" type="button" title="actual size (1)">Actual size</button>
+        <button id="photoRotate" class="vw-btn" type="button" aria-label="rotate" title="rotate the view (R)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/></svg></button>
       </div>
-      <div class="vault-head-gap">
-        <button id="viewerFullscreenBtn" class="hud-btn" aria-label="fullscreen" title="fullscreen (F)">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-        </button>
-        <button id="itemExportBtn" class="hud-btn" aria-label="export a copy" title="export a copy">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </button>
-        <button id="itemDeleteBtn" class="hud-chip" aria-label="delete" title="delete">delete</button>
+      <div class="vw-group vw-player hidden" id="mediaTools">
+        <button id="mediaPlay" class="vw-btn" type="button" aria-label="play" title="play or pause (Space)"><svg class="ic vw-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><svg class="ic vw-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+        <span class="vw-text" id="mediaNow">0:00</span>
+        <input id="mediaSeek" class="vw-range" type="range" min="0" max="1" step="any" value="0" aria-label="position">
+        <span class="vw-text" id="mediaTotal">0:00</span>
+        <button id="mediaMute" class="vw-btn" type="button" aria-label="mute" title="mute (M)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="vw-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12"/><path class="vw-cross" d="m16 9 6 6M22 9l-6 6"/></svg></button>
+        <input id="mediaVolume" class="vw-range vw-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="volume">
+        <button id="mediaSpeed" class="vw-btn vw-word" type="button" aria-label="playback speed" title="playback speed">1×</button>
       </div>
-    </div>
-
-    <div class="viewer-hud viewer-bottom" id="viewerBottom">
-      <button id="viewerPrevBtn" class="hud-btn" aria-label="previous" title="previous (←)">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-      </button>
-      <span class="viewer-count" id="viewerCount"></span>
-      <button id="viewerNextBtn" class="hud-btn" aria-label="next" title="next (→)">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-      </button>
-    </div>
-
-    <p class="viewer-err hidden" id="itemErr">this file couldn't be read. deleting it removes it from the vault.</p>
+      <div class="vw-group hidden" id="pdfTools">
+        <button id="pdfPrev" class="vw-btn" type="button" aria-label="previous page" title="previous page (Page Up)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+        <input id="pdfPageInput" class="vw-page" type="text" inputmode="numeric" value="1" aria-label="page number">
+        <span class="vw-text" id="pdfPageLabel">of 1</span>
+        <button id="pdfNext" class="vw-btn" type="button" aria-label="next page" title="next page (Page Down)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <span class="vw-gap"></span>
+        <button id="pdfZoomOut" class="vw-btn" type="button" aria-label="zoom out" title="zoom out (-)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <span class="vw-text" id="pdfZoomLabel">100%</span>
+        <button id="pdfZoomIn" class="vw-btn" type="button" aria-label="zoom in" title="zoom in (+)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="pdfFit" class="vw-btn vw-word" type="button" title="fit the page width (0)">Fit width</button>
+      </div>
+      <div class="vw-group hidden" id="textTools">
+        <button id="textSmaller" class="vw-btn" type="button" aria-label="smaller text" title="smaller text (-)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <span class="vw-text" id="textSizeLabel">14 px</span>
+        <button id="textLarger" class="vw-btn" type="button" aria-label="larger text" title="larger text (+)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="textWrap" class="vw-btn vw-word" type="button" aria-pressed="true" title="wrap long lines">Wrap lines</button>
+      </div>
+    </footer>
   </div>
 
   <!-- settings -->
@@ -430,6 +437,7 @@
       <div class="vault-pills" id="themePills">
         <button class="vault-pill" data-theme="cream">cream</button>
         <button class="vault-pill" data-theme="mono">mono</button>
+        <button class="vault-pill" data-theme="dark">dark</button>
       </div>
       <p class="vault-sub pg-font-label">typeface — stays on this computer.</p>
       <div class="vault-pills" id="fontPills">

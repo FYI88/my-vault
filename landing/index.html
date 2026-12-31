@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vault: everything private, in one file</title>
 <meta name="description" content="An offline Windows app that keeps your photos, journal and passwords in one encrypted file.">
+<meta name="color-scheme" content="light dark">
+<script>
+  // Before the first paint, so a dark page never flashes white.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('vault.theme'); } catch (e) {}
+    document.documentElement.classList.toggle('dark', saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+  })();
+</script>
 <link rel="icon" href="../pcvault/src/favicon.png">
 <link rel="stylesheet" href="../pcvault/src/fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
@@ -12,15 +21,18 @@
 </head>
 <body class="theme-mono">
 <a class="skip" href="#sample">Skip to the sample vault</a>
+<canvas id="sky" aria-hidden="true"></canvas>
 <main>
 <section class="scene" id="top">
   <canvas class="film" id="day" aria-hidden="true"></canvas>
   <nav aria-label="Main">
-    <a href="#wall">Gallery</a>
+    <a href="#story">How it works</a>
     <a href="#sample">Sample</a>
+    <a href="#wall">Gallery</a>
     <a href="#encryption">Encryption</a>
     <a href="#questions">Questions</a>
     <a href="https://github.com/FYI88/my-vault">GitHub</a>
+    <button type="button" id="theme"></button>
   </nav>
   <div class="pitch">
     <svg class="mark" viewBox="344 617 682 125" role="img" aria-label="Vault" fill="none" stroke="currentColor" stroke-width="8">
@@ -40,30 +52,44 @@
   </div>
 </section>
 
-<section class="wall" id="wall">
+<section class="story" id="story" data-step="1">
+  <div class="stage">
+    <canvas id="seal" aria-hidden="true"></canvas>
+    <div class="steps">
+      <div><h2>Everything you’d rather keep to yourself.</h2><p>Drop it in: photos, pages, passwords. Each item is locked with its own key.</p></div>
+      <div><h2>Sealed, it’s noise.</h2><p>One file on your disk. Without your passphrase there is nothing in it to read.</p></div>
+      <div><h2>Unlock it, and it’s all in place.</h2><p>Keep scrolling. The next window is the real app.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="try">
+  <header>
+    <h2>Look around. This one is unlocked.</h2>
+    <p>It is the real app with a made-up trip inside. Search it, write in it, break it. Reloading puts everything back.</p>
+  </header>
+  <div class="screen" id="sample"><div class="window">
+    <div class="bar">
+      <span class="file">japan.cvault</span>
+      <div class="tabs" id="tabs" role="group" aria-label="Part of the sample vault">
+        <i aria-hidden="true"></i>
+        <button type="button" data-tab="files" aria-pressed="true">Files</button>
+        <button type="button" data-tab="gallery" aria-pressed="false">Gallery</button>
+        <button type="button" data-tab="journal" aria-pressed="false">Journal</button>
+        <button type="button" data-tab="secrets" aria-pressed="false">Secrets</button>
+      </div>
+      <span class="state"><span id="feedback" role="status">opening…</span><button type="button" id="reset">Reset</button></span>
+    </div>
+    <iframe title="Interactive sample vault with fictional photos, journal and secrets"></iframe>
+  </div></div>
+</section>
+
+<section class="wall dark" id="wall">
   <div id="photos"></div>
   <header>
     <h2>Every photo, in reach.</h2>
     <p>Drag to look around. Hold to step back.</p>
   </header>
-</section>
-
-<section class="page" id="sample">
-  <header>
-    <h2>Look around. This one is unlocked.</h2>
-    <p>It is the real app with a made-up trip inside. Search it, write in it, break it. Reloading puts everything back.</p>
-  </header>
-  <div class="tabs" id="tabs" role="group" aria-label="Part of the sample vault">
-    <i aria-hidden="true"></i>
-    <button type="button" data-tab="files" aria-pressed="true">Files</button>
-    <button type="button" data-tab="gallery" aria-pressed="false">Gallery</button>
-    <button type="button" data-tab="journal" aria-pressed="false">Journal</button>
-    <button type="button" data-tab="secrets" aria-pressed="false">Secrets</button>
-  </div>
-  <div class="window">
-    <div class="bar"><span>japan.cvault</span><span id="feedback" role="status">opening…</span><button type="button" id="reset">Reset</button></div>
-    <iframe title="Interactive sample vault with fictional photos, journal and secrets" src="demo.html"></iframe>
-  </div>
 </section>
 
 <section class="split" id="encryption">
@@ -72,7 +98,7 @@
     <textarea id="plain" maxlength="420" spellcheck="false">The spare key is under the third stone. Nobody else knows.</textarea>
     <p>Type here. The app's own code encrypts it in this page, with a new random key on every keystroke. Nothing is sent anywhere.</p>
   </div>
-  <div class="cipher">
+  <div class="cipher dark">
     <h2>What the disk sees</h2>
     <pre id="dump" aria-label="Encrypted bytes"></pre>
     <p id="count"></p>
@@ -100,7 +126,7 @@
   </div>
 </section>
 
-<section class="scene night" id="download">
+<section class="scene night dark" id="download">
   <canvas class="film" id="night" aria-hidden="true"></canvas>
   <div class="pitch">
     <svg class="mark" id="whole" viewBox="344 617 682 125" role="img" aria-label="Vault" fill="none" stroke="currentColor" stroke-width="8">

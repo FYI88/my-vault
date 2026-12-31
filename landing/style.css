@@ -1,12 +1,20 @@
 /* The app's mono theme, given a whole page. Ink, paper and three greys. */
+:root { --paper:#fafafa; --raise:#fff; --ink:#0c0c0c; --text:#161616; --soft:#666; --line:#dcdcdc; --edge:#a8a8a8; color-scheme:light }
+/* the whole page when chosen, and three sections that are always dark */
+.dark { --paper:#0c0c0c; --raise:#171717; --ink:#fafafa; --text:#ededed; --soft:#a8a8a8; --line:#2e2e2e; --edge:#5a5a5a; color-scheme:dark }
 :root {
-  --paper:#fafafa; --ink:#0c0c0c; --text:#161616; --soft:#666; --line:#dcdcdc; --edge:#a8a8a8;
   --side:clamp(1.25rem, 6.5vw, 7rem);
   --ease:cubic-bezier(.2,.8,.2,1);
   scroll-behavior:smooth;
+  background:var(--paper);
+  /* the system's own scrollbar, slim and in the page's colours */
+  scrollbar-width:thin; scrollbar-color:var(--edge) transparent;
 }
 * { box-sizing:border-box; margin:0; padding:0 }
-body { background:var(--paper); color:var(--text); font:400 .875rem/1.7 'JetBrains Mono',monospace; -webkit-font-smoothing:antialiased }
+body { color:var(--text); font:400 .875rem/1.7 'JetBrains Mono',monospace; -webkit-font-smoothing:antialiased; -webkit-user-select:none; user-select:none }
+textarea { -webkit-user-select:text; user-select:text }
+/* theme change: only the spreading circle moves */
+::view-transition-old(root), ::view-transition-new(root) { animation:none; mix-blend-mode:normal }
 a { color:inherit; text-underline-offset:.3em; text-decoration-color:var(--edge) }
 a:hover { text-decoration-color:currentColor }
 button { font:inherit; color:inherit; background:none; border:0; cursor:pointer }
@@ -27,8 +35,9 @@ p { max-width:46ch; text-wrap:pretty }
 }
 .film[hidden] { display:none }
 nav { position:absolute; inset:0 0 auto; display:flex; justify-content:flex-end; gap:clamp(1.1rem,2.6vw,2.4rem); padding:1.5rem var(--side); font-size:.78rem }
-nav a { text-decoration:none; padding:.4rem 0 }
-nav a:hover { text-decoration:underline }
+nav a, nav button { text-decoration:none; padding:.4rem 0 }
+nav a:hover, nav button:hover { text-decoration:underline; text-underline-offset:.3em }
+nav button { min-width:10ch; text-align:left }
 .pitch { width:min(31vw, 27rem); display:grid; gap:1.5rem }
 .mark { display:block; width:100%; height:auto; margin-bottom:.8rem; overflow:visible }
 /* the unfinished mark starts at its first visible stroke */
@@ -52,11 +61,8 @@ nav a:hover { text-decoration:underline }
 .projector button:hover { background:var(--ink); color:var(--paper) }
 .projector button:focus-visible { outline-offset:-4px; border-radius:99px }
 
-.night { background:var(--ink); color:var(--paper) }
-.night .film { filter:invert(1) }
-.night .btn { background:var(--paper); color:var(--ink); border-color:var(--paper) }
-.night .btn:hover { background:var(--ink); color:var(--paper) }
-.night p { color:#a8a8a8; font-size:.76rem }
+.night { background:var(--paper); color:var(--ink) }
+.night p { color:var(--soft); font-size:.76rem }
 .night .key { transition:stroke-dashoffset 1.1s var(--ease), opacity .1s }
 .night .key:nth-of-type(3) { transition-delay:.15s }
 .night .key:nth-of-type(4) { transition-delay:.3s }
@@ -65,8 +71,21 @@ nav a:hover { text-decoration:underline }
 .night .key:nth-of-type(7) { transition-delay:.7s }
 .whole .key { stroke-dashoffset:0; opacity:1 }
 
+/* ---- stars, behind everything that has no ground of its own ---- */
+#sky { position:fixed; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none }
+
+/* ---- the vault in one scroll ---- */
+.story { height:420vh }
+.story[hidden] { display:none }
+.stage { position:sticky; top:0; height:100vh; height:100svh; overflow:hidden }
+#seal { position:absolute; inset:0; width:100%; height:100% }
+.steps > div { position:absolute; left:var(--side); right:var(--side); bottom:clamp(1.6rem, 5vh, 3.4rem); display:flex; justify-content:space-between; align-items:end; gap:1rem 3rem; opacity:0; transform:translateY(12px); transition:opacity .15s, transform 0s .15s }
+.story[data-step="1"] .steps > :nth-child(1), .story[data-step="2"] .steps > :nth-child(2), .story[data-step="3"] .steps > :nth-child(3) { opacity:1; transform:none; transition:opacity .4s .17s, transform .6s .17s var(--ease) }
+.steps h2 { max-width:20ch }
+.steps p { color:var(--soft); max-width:38ch }
+
 /* ---- photo wall ---- */
-.wall { position:relative; height:min(100svh, 62rem); background:var(--ink); color:var(--paper) }
+.wall { position:relative; height:min(100svh, 62rem); background:var(--paper); color:var(--ink) }
 .wall[hidden] { display:none }
 #photos { position:absolute; inset:0 }
 #photos:focus-visible { outline-offset:-6px }
@@ -75,20 +94,30 @@ nav a:hover { text-decoration:underline }
 
 /* ---- sample vault ---- */
 .page { padding:clamp(5rem,11vw,9.5rem) var(--side) }
-.page header { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem 4rem; align-items:end; margin-bottom:3rem }
-.page header p { color:var(--soft); justify-self:end }
-.tabs { position:relative; display:inline-flex; padding:3px; border:1px solid var(--line); border-radius:11px; background:#fff; margin-bottom:1rem; max-width:100% }
+.try { --rim:clamp(.6rem, 1.4vw, 1.4rem); padding:clamp(4rem,8vw,7rem) var(--rim) clamp(4rem,8vw,7rem) }
+.try header { display:flex; justify-content:space-between; align-items:end; gap:1rem 4rem; padding:0 calc(var(--side) - var(--rim)); margin-bottom:clamp(2rem,4vw,3.4rem) }
+.try header p { color:var(--soft) }
+.tabs { position:relative; display:inline-flex; padding:3px; border:1px solid var(--line); border-radius:11px; background:var(--raise); max-width:100% }
 .tabs button { position:relative; min-height:2.4rem; padding:0 1.25rem; border-radius:8px; font-size:.78rem; color:var(--soft); transition:color .25s }
 .tabs button[aria-pressed=true] { color:var(--paper) }
 .tabs button:hover:not([aria-pressed=true]) { color:var(--text) }
 .tabs i { position:absolute; inset:3px auto 3px 0; border-radius:8px; background:var(--ink); transition:transform .4s var(--ease), width .4s var(--ease) }
-.window { border:1px solid var(--ink); border-radius:12px; overflow:hidden; background:var(--paper) }
-.bar { display:flex; align-items:center; gap:1rem; min-height:2.6rem; padding:0 .4rem 0 1.1rem; border-bottom:1px solid var(--line); font-size:.72rem }
-#feedback { margin-left:auto; color:var(--soft) }
+/* the app at full size: one screen, wall to wall */
+.screen { height:calc(100vh - 2 * var(--rim)); height:calc(100svh - 2 * var(--rim)); min-height:34rem; scroll-margin:var(--rim) }
+.window { display:grid; grid-template-rows:auto minmax(0,1fr); height:100%; border:1px solid var(--edge); border-radius:14px; overflow:hidden; background:var(--paper) }
+@supports (animation-timeline:view()) {
+  @media (prefers-reduced-motion:no-preference) {
+    .window { animation:arrive linear both; animation-timeline:view(); animation-range:entry 0% entry 85% }
+    @keyframes arrive { from { transform:scale(.8); border-radius:30px } }
+  }
+}
+.bar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:1rem; padding:.5rem .6rem .5rem 1.4rem; border-bottom:1px solid var(--line); font-size:.72rem }
+.state { display:flex; justify-content:flex-end; align-items:center; gap:.6rem }
+#feedback { color:var(--soft) }
 #reset { min-height:2.4rem; padding:0 .8rem; text-decoration:underline; text-underline-offset:.3em; text-decoration-color:var(--edge) }
 #reset:hover { text-decoration-color:currentColor }
 #reset:focus-visible { outline-offset:-4px }
-iframe { display:block; width:100%; height:min(46rem, 78svh); border:0 }
+iframe { display:block; width:100%; height:100%; border:0 }
 
 /* ---- plain and cipher ---- */
 .split { display:grid; grid-template-columns:1fr 1fr; min-height:min(44rem, 72svh) }
@@ -97,8 +126,8 @@ iframe { display:block; width:100%; height:min(46rem, 78svh); border:0 }
 .split p { font-size:.76rem; color:var(--soft) }
 textarea { width:100%; min-height:9rem; resize:none; border:0; background:none; color:var(--ink); font:400 clamp(1.15rem,1.75vw,1.7rem)/1.6 'JetBrains Mono',monospace; letter-spacing:-.03em; caret-color:var(--ink) }
 textarea:focus-visible { outline:1px solid var(--edge); outline-offset:1rem; border-radius:4px }
-.cipher { background:var(--ink); color:var(--paper); padding-left:clamp(1.5rem,4vw,4rem)!important }
-.cipher p { color:#a8a8a8 }
+.cipher { background:var(--paper); color:var(--ink); padding-left:clamp(1.5rem,4vw,4rem)!important }
+.dark .cipher { background:var(--raise) }
 #dump { font:400 clamp(.62rem,.92vw,.88rem)/1.95 'JetBrains Mono',monospace; font-variant-ligatures:none; overflow:hidden }
 #dump b { font-weight:400; color:#8c8c8c }
 
@@ -123,15 +152,19 @@ details p { color:var(--soft); margin:.7rem 0 .4rem }
 }
 @media (max-width:850px) {
   .wall { height:72svh }
+  .steps > div { flex-direction:column; align-items:start }
   .wall header { flex-direction:column; align-items:start; padding-bottom:2rem }
   nav { justify-content:flex-start }
-  .page header, .facts, .split { grid-template-columns:1fr }
-  .page header p { justify-self:start }
+  .facts, .split { grid-template-columns:1fr }
+  .try header { flex-direction:column; align-items:start }
+  .screen { height:84svh } /* leaves page to scroll by */
+  .bar { grid-template-columns:1fr auto; padding:.5rem }
+  .file { padding-left:.6rem }
+  .tabs { grid-area:2 / 1 / 3 / 3 }
   .split > div { padding-inline:var(--side)!important }
   .split { min-height:0 }
   .tabs { display:flex }
   .tabs button { flex:1; padding:0 .2rem }
-  iframe { height:34rem }
   dl > div { grid-template-columns:6.5rem 1fr }
 }
 @media (prefers-reduced-motion:reduce) {
