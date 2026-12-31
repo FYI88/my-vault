@@ -1,26 +1,29 @@
 /* The desktop renderer inside the sample window: same mono theme, photos in grey. */
-body { padding:0 1.4rem 1.6rem }
-body .titlebar, #vaultPathLine, #actionSidebar, #addFilesBtn, #journalExportBtn, #itemExportBtn, #viewerFullscreenBtn { display:none!important }
+body { padding:0 1.4rem 1rem }
+body .wrap { max-width:none }
+body .titlebar, #vaultPathLine, #actionSidebar, #addFilesBtn, #journalExportBtn, #itemExportBtn, #viewerFullscreenBtn, #galleryExitBtn { display:none!important }
 /* the page's own tabs switch between spaces */
 body .vault-tabs { display:none!important }
 body.unlocked:not(.gallery-mode) #screen-unlocked { padding:0 }
-body .wrap { padding-top:1.4rem }
+body .wrap { padding-top:1.1rem }
 #grid img, #itemImg, #phantomGallery { filter:grayscale(1) contrast(1.06) }
 #vaultPane { display:grid; grid-template-columns:1fr auto; gap:.8rem; align-items:center }
 #searchRow { margin:0; min-width:0 }
 .file-tools { margin:0 }
 #searchCount { display:none }
 #grid, .vault-empty { grid-column:1/-1 }
-#grid { margin:.4rem 0 0; columns:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem }
-#grid .vault-photo-cell { margin:0; min-width:0 }
-#grid .cell-media { border-radius:7px; aspect-ratio:1.5 }
+/* the whole trip in one view: a large first photo and eight around it */
+#grid { margin:.2rem 0 0; columns:auto; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-rows:max(9rem, calc((100vh - 5.6rem - 1.6rem) / 3)); gap:.8rem }
+#grid .vault-photo-cell { margin:0; min-width:0; min-height:0; display:flex; flex-direction:column }
+#grid .vault-photo-cell:first-of-type { grid-area:span 2 / span 2 }
+#grid .cell-media { border-radius:8px; flex:1; min-height:0; aspect-ratio:auto }
 #grid img { width:100%; height:100%; object-fit:cover }
-#viewerStage { inset:0 }
+#itemOverlay { padding-top:0 }
 @media(max-width:640px) {
   body { padding-inline:.8rem }
   #vaultPane { display:block }
   .file-tools { margin:.6rem 0 }
-  #grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem }
+  #grid { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:9rem; gap:.7rem }
 }
 /* the frame has no title bar above it */
 .jr-side, .sv-side { top:1rem; height:calc(100vh - 3rem) }

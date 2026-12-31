@@ -26,6 +26,33 @@ const assert=require('node:assert/strict');
     }));
     assert.deepEqual(tinted,[]);
 
+    // Text is not selectable, except where you type.
+    assert.deepEqual(await page.evaluate(()=>['h1','#plain'].map(s=>getComputedStyle(document.querySelector(s)).userSelect)),['none','text']);
+
+    // Dark mode reaches the page, the ASCII ink and the sample vault, and is remembered.
+    const ink=()=>page.evaluate(()=>{
+      const c=document.getElementById('day'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let sum=0,n=0;
+      for(let i=0;i<d.length;i+=4)if(d[i+3]>200){sum+=d[i];n++}
+      return n?sum/n:-1;
+    });
+    const look=()=>page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor);
+    await app.locator('.vault-photo-cell').first().waitFor();
+    await page.waitForFunction(()=>{const c=document.getElementById('day');return c.width>300&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v>0)});
+    const lightInk=await ink();
+    assert.equal(await look(),'rgb(250, 250, 250)');
+    await page.click('#theme');
+    await app.locator('html.dark').waitFor();
+    assert.equal(await look(),'rgb(12, 12, 12)');
+    assert.ok(lightInk<110&&await ink()>150,'ASCII ink must flip: '+lightInk+' to '+await ink());
+    await page.reload();
+    await app.locator('.vault-photo-cell').first().waitFor();
+    assert.equal(await look(),'rgb(12, 12, 12)');
+    await app.locator('html.dark').waitFor();
+    await shot('landing-dark');
+    await page.click('#theme');
+    await app.locator('html:not(.dark)').waitFor();
+
     // Reduced motion starts paused; the scene control still works.
     assert.equal(await page.textContent('#motion'),'Play');
     await page.click('#scene');
@@ -33,6 +60,18 @@ const assert=require('node:assert/strict');
     await page.click('#motion');
     assert.equal(await page.textContent('#motion'),'Pause');
     await page.click('#motion');
+
+    // Scroll story: three steps, each with something drawn, and stars behind the page.
+    const drawn=id=>page.evaluate(i=>{const c=document.getElementById(i);return c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((v,k)=>k%4===3&&v>0).length},id);
+    assert.ok(await drawn('sky')>200);
+    const seenFrames=[];
+    for(const [at,step] of [[.05,'1'],[.5,'2'],[.98,'3']]){
+      await page.evaluate(t=>{const s=document.getElementById('story');scrollTo({top:s.offsetTop+(s.offsetHeight-innerHeight)*t,behavior:'instant'})},at);
+      await page.locator('#story[data-step="'+step+'"]').waitFor();
+      await page.waitForTimeout(150);
+      seenFrames.push(await drawn('seal'));
+    }
+    assert.ok(seenFrames.every(n=>n>5000)&&new Set(seenFrames).size===3,'story frames: '+seenFrames);
 
     // Photo wall: built on approach, and the page still scrolls over it.
     await page.locator('#wall').scrollIntoViewIfNeeded();
@@ -44,6 +83,16 @@ const assert=require('node:assert/strict');
     await page.mouse.wheel(0,300);
     await page.waitForTimeout(300);
     assert.ok(await page.evaluate(()=>scrollY)>top,'wall must not trap scrolling');
+
+    // The sample fills the screen, and every photo is in view without scrolling.
+    await page.evaluate(()=>document.getElementById('sample').scrollIntoView({behavior:'instant'}));
+    await app.locator('.vault-photo-cell').nth(8).waitFor();
+    await page.waitForTimeout(700);
+    const size=await page.locator('#sample').boundingBox();
+    assert.ok(size.width>1360*.95&&size.height>850*.93,'sample size '+JSON.stringify(size));
+    assert.ok(Math.abs(size.y-(850-size.height)/2)<4,'the jump link must show the whole window: '+JSON.stringify(size));
+    const last=await app.locator('.vault-photo-cell').nth(8).boundingBox();
+    assert.ok(last.y+last.height<=850,'last photo ends at '+(last.y+last.height));
 
     // Sample vault: search, viewer, every tab, reset.
     await app.locator('.vault-photo-cell').first().waitFor();
@@ -73,7 +122,7 @@ const assert=require('node:assert/strict');
     await page.click('[data-tab=secrets]');
     await app.locator('#secretsList').getByText('Rail pass').first().click();
     await app.locator('#secretsDetail').getByText('Hotel bookings uses this same password').waitFor();
-    await app.locator('#secretsList').getByText('Post office box').click();
+    await app.locator('#secretsList').getByText('Airline account').click();
     await page.waitForTimeout(600);
     assert.match(await app.locator('.sv-code').textContent(),/^\d{3} \d{3}$/);
     assert.equal((await app.locator('#secretsDetail').textContent()).includes('Kite-Lantern'),false);

@@ -1,5 +1,5 @@
 const sampleSettings = {
-  values: new Map([['pcvault.idleMin','0']]),
+  values: new Map([['pcvault.idleMin','0'],['pcvault.theme',location.hash === '#dark' ? 'dark' : 'mono']]),
   getItem(key) { return this.values.get(key) ?? null; },
   setItem(key,value) { this.values.set(key,String(value)); },
   removeItem(key) { this.values.delete(key); }
@@ -49,7 +49,7 @@ async function addSampleJournal() {
   }
 }
 const SAMPLE_SECRETS = [
-  { label: 'Post office box', category: 'login', username: 'alex@example.com', secret: 'Kite-Lantern-Moss-4471', url: 'https://post.example' , otp: 'JBSWY3DPEHPK3PXP' },
+  { label: 'Airline account', category: 'login', username: 'alex@example.com', secret: 'Kite-Lantern-Moss-4471', url: 'https://airline.example' , otp: 'JBSWY3DPEHPK3PXP' },
   { label: 'Rail pass', category: 'login', username: 'alex@example.com', secret: 'sample-train', url: 'https://rail.example' },
   { label: 'Hotel bookings', category: 'login', username: 'alex@example.com', secret: 'sample-train', url: 'https://hotel.example' },
   { label: 'Studio Wi-Fi', category: 'login', username: 'Guest', secret: 'Paper-Crane-Harbour-17' },
@@ -106,6 +106,13 @@ function chooseSpace(name) {
 }
 
 window.addEventListener('message',event=>{
+  if (event.source === parent && ['light','dark'].includes(event.data)) {
+    const theme = event.data === 'dark' ? 'dark' : 'mono';
+    sampleSettings.setItem('pcvault.theme',theme);
+    applyTheme(theme);
+    parent.postMessage('themed','*');
+    return;
+  }
   if (event.source === parent && ['files','journal','secrets','gallery'].includes(event.data)) chooseSpace(event.data);
 });
 document.addEventListener('click',event=>{
