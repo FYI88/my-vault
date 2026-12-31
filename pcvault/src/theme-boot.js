@@ -5,15 +5,21 @@
 (function () {
   'use strict';
   var mono = true;
+  var dark = false;
   var font = 'default';
   var chrome = 'win';
   try {
-    mono = localStorage.getItem('pcvault.theme') !== 'cream';
+    var theme = localStorage.getItem('pcvault.theme');
+    mono = theme !== 'cream';
+    dark = theme === 'dark';
     var savedFont = localStorage.getItem('pcvault.font');
     if (savedFont === 'cormorant' || savedFont === 'dm-serif' || savedFont === 'jetbrains') font = savedFont;
     if (localStorage.getItem('pcvault.chrome') === 'mac') chrome = 'mac';
   } catch (e) { /* storage unavailable: keep the defaults */ }
-  if (document.documentElement) document.documentElement.classList.toggle('theme-mono', mono);
+  if (document.documentElement) {
+    document.documentElement.classList.toggle('theme-mono', mono);
+    document.documentElement.classList.toggle('dark', dark);
+  }
   if (document.body) {
     document.body.classList.toggle('theme-mono', mono);
     document.body.classList.add('font-' + font);

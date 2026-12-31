@@ -58,6 +58,7 @@ function harness(overrides = {}) {
     showVaultTab = resetViewerZoom = closePdf = setChromeHidden =
       destroyGallery = hideGalleryProgress = resetIdle = pokeChrome = () => {};
     show = () => {};
+    pdfView = null;
     globalThis.ui = { state, lock, openItem, decryptSecret, journalForYear,
       getLifeData, ensureNames, thumbUrl, closeItemOverlay, viewerNav,
       handleFiles, filteredItems, handleDelete, handleExport, enterWithDek,
@@ -577,4 +578,16 @@ test('locking clears shown secrets and their 2FA setup key', () => {
   for (const id of ['secretsSecret', 'secretsOtp', 'secretsNotes']) assert.equal(h.element(id).value, '', id);
   assert.equal(h.element('secretsDetail').textContent, '');
   assert.equal(h.element('journalTaskList').textContent, '');
+});
+
+test('an armed delete does not carry over to the next file', async () => {
+  const h = harness();
+  h.state.items = [{ id: 'one', kind: 'doc', mime: 'text/plain' }, { id: 'two', kind: 'doc', mime: 'text/plain' }];
+  await h.openItem('one');
+  await h.handleDelete();
+  assert.equal(h.element('itemDeleteBtn').dataset.arm, '1');
+  h.viewerNav(1);
+  assert.notEqual(h.element('itemDeleteBtn').dataset.arm, '1');
+  await h.handleDelete();
+  assert.equal(h.state.items.length, 2, 'the first click on a new file only arms it');
 });
