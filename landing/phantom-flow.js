@@ -31,7 +31,7 @@ export function phantom(host,sheet,reduced) {
      let b=tiles[k];
      const px=wrap(i+x/step,cols),py=wrap(j+y/row,rows);
      const X=px*step*zoom,Y=py*row*zoom;
-     if(Math.abs(X)>w*.66+step||Math.abs(Y)>h*.64+row){if(b)b.hidden=true;continue}
+     if(Math.abs(X)>w*.66+step||Math.abs(Y)>h*.64+row){if(b)b.hidden=true;continue;}
      if(!b){
        b=tiles[k]=document.createElement('button');
        b.tabIndex=-1;b.innerHTML='<img draggable="false" alt=""><span></span>';
