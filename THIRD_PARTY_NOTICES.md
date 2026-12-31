@@ -38,7 +38,7 @@ Bitcoin BIPs specification (<https://github.com/bitcoin/bips>).
 The animated backgrounds and galleries were written for this project after
 studying published demos. Attribution:
 
-- `phantom-gallery.mjs` / `phantom-gallery-v2.mjs` — inspired by Framer's
+- `phantom-gallery.mjs` — inspired by Framer's
   PhantomInfiniteGallery component.
 - `wormhole.mjs` — inspired by wodniack's "Wormhole" CodePen.
 - `drift-wall.mjs` — inspired by React Bits' DriftWall component.

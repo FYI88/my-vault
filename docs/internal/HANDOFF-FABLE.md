@@ -387,3 +387,19 @@ Append-friendly container v2, so saves stop rewriting the whole file (format cha
 - Runs at 30 fps. Reduced motion paints one still and stops. Shaders compile in the background. Slow graphics hardware gets larger characters. Without WebGL2 the background stays plain.
 - Electron finishes a running save before its window closes. Tests now kill a real process mid-save (issue #28).
 - Checked in Electron on one machine, both themes. Not checked: Tauri, other GPUs, and the landing demo bundles, which were not rebuilt.
+
+## 35. Monochrome landing page (2026-12-31, optimising)
+
+- `landing/` is rebuilt on the app's mono theme: JetBrains Mono, ink, paper and greys. The scenes and the live encryption panel import `ascii.mjs` and `vault-crypto.mjs` from the app, so run `npm run build` in `landing/` after changing either.
+- The colour photo wall, its three.js scene and `art.js` are gone; `site.js` went from 5.1 MB to about 30 KB. The gallery is still reachable inside the sample vault.
+- App change: the file search field now uses JetBrains Mono in the mono theme, like the other inputs.
+- `npm test` in `landing/` checks the sample, the encryption panel, that no element has a coloured style, and overflow from 320 px. The page is not hosted anywhere, and its download link still points to v0.2.1, which predates §33 and §34.
+
+## 36. Phantom v5, Journal and Secrets (2026-12-31, optimising)
+
+- `phantom-gallery.mjs` is now Phantom v5: one instanced WebGL2 draw call, photos keep their proportions, at most 96 on the GPU. `phantom-gallery-v2.mjs` is gone. Saved `phantom-v2` preferences open as `phantom`; without WebGL2 the drift wall is used.
+- Journal: autosave (900 ms), year map, search and tags across years, to-dos, same day in other years, files added that day. A year that can't be decrypted is never overwritten. User and idle locks wait up to 2.5 s for unsaved words (`lockSafely`).
+- Secrets: list and detail panel, separate editor, offline 2FA codes (`otp.mjs`), weak and reused warnings. A new optional `otp` field lives inside the encrypted secret JSON; older versions drop it if they edit that secret. Damaged records are listed instead of hidden.
+- Landing: the same Phantom engine in greyscale above the sample vault, and a fuller sample.
+- One review run ended without its last gallery screenshot and without an error. Later runs did not repeat it; cause unknown.
+- Not checked: Tauri, other GPUs, real vaults.

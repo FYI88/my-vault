@@ -79,7 +79,7 @@ npm ci && npm start
 - Background preferences survive changes to the selected vault path.
 - Videos larger than 32 MiB skip automatic previews; each keeps a clickable placeholder and still opens for full playback.
 
-**Validation:** 141 automated tests pass (41 crypto/container/journal plus 100 `node:test` checks). Renderer/main-process tests use simulated DOM, crypto delays, and Electron APIs; they do not replace live desktop testing. Synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory; unlock with a 264 MiB record takes about 20 seconds and peaks around 1.35-1.48 GiB including integrity workers. These are single synthetic runs, not a real-vault guarantee.
+**Validation:** 152 automated tests pass (41 crypto/container/journal plus 111 `node:test` checks). Renderer/main-process tests use simulated DOM, crypto delays, and Electron APIs; they do not replace live desktop testing. Synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory; unlock with a 264 MiB record takes about 20 seconds and peaks around 1.35-1.48 GiB including integrity workers. These are single synthetic runs, not a real-vault guarantee.
 
 **Large-vault limits:** In Electron, everyday saves (unlock cursor, journal, secrets, imports, small deletions) change only the affected bytes of vaults over 1 MiB, protected by a temporary `<vault>-journal` file that undoes an interrupted save at the next open. Keep that file with the vault if you find one. Reordering files and deleting large ones still rewrite the whole file through a temporary copy, so keep free space for it. The legacy whole-file path used by older bridges and the Tauri shell still buffers the entire vault; Electron's whole-file reader is capped at 2 GiB, and Tauri's base64 bridge is more limited. The import guard is 20 GiB for indexed sessions and 1.9 GiB for whole-file bridges; vaults over 2 GiB cannot be opened by older whole-file versions. Full playback or export of one large record still decrypts that record in memory, and metadata safety caps can reject unusually large metadata.
 
@@ -112,13 +112,13 @@ See `FUTURE_USES.md` for the roadmap note and security model.
 | Feature Module | Technical Specification |
 |----------------|-------------------------|
 | **Immersive Media Viewer** | Full-stage viewer with scroll-wheel zooming, double-click focus, drag-to-pan, `←`/`→` arrow key navigation, `F` key fullscreen, video play overlay, item counter (`1 of N`), and auto-hiding glassmorphic controls. |
-| **Encrypted Daily Journal** | Calendar year view over encrypted annual JSON blobs — daily entries, mood icons, streaks, instant search, "On This Day" throwbacks, plus a year-progress ring with an encrypted life-in-weeks view. |
-| **Secrets Vault** | Per-row encrypted logins, API keys, SSH keys, phones, cards, and notes. Masked by default, eye-to-reveal, copy auto-clears in 30 s, wiped on lock. |
+| **Encrypted Daily Journal** | Saves as you write. A year map, search and #tags across every year, `[ ]` to-dos collected from your entries, the same day in other years, files added that day, and an encrypted life-in-weeks view. |
+| **Secrets Vault** | Individually encrypted logins, API keys, SSH keys, phones, cards, and notes, with offline 2FA codes, a generator, and warnings for weak or reused passwords. Shown values hide and copied values clear after 30 s; everything is wiped on lock. |
 | **Keyboard Shortcuts** | Full map under `Ctrl+?`: `Ctrl+1/2/3` tabs, `Ctrl+Tab` cycling, `Ctrl+,` settings, `Ctrl+L` lock, `Esc` back-stack, viewer `←/→/F`, journal save and year hop. |
 | **Originals Cleanup** | Optional delete-after-verified-import: the vault re-reads itself from disk and trial-decrypts every new record before offering to unlink originals, with a per-file report. |
 | **Motion & Privacy** | Reduced-motion toggle (System/Full/Reduced), sliding tab pill, staggered entrances, plus an optional screenshot shield that blinds capture tools. |
 | **Interactive Themes** | Toggle between **Constellation Particles** (mouse-interactive particle gravity) and **Dynamic Canvas Wormhole** background rendering with settings customization. |
-| **Phantom 3D Gallery** | Infinite draggable 3D arc perspective gallery with inertia physics, custom cream vault palette (`#fbf6f3`), and press-to-zoom. Press `G` to toggle. |
+| **Phantom Gallery** | An endless photo dome drawn in one WebGL2 call. Drag to turn, hold to step back, or use the arrow keys. Press `G` to toggle. |
 | **In-App Document Engine** | Native offline **pdf.js** rendering with page controls and zoom + rich in-app plaintext editor for `.txt`, `.md`, `.json`, `.csv`, `.js`, `.css`, and `.html`. |
 | **Zero-Knowledge Security** | PBKDF2 (600,000 iterations), WebCrypto non-extractable AES-256-GCM keys, BIP-39 12-word recovery seeds, cryptographic single-item deletion, EXIF metadata stripping, tamper-proofing, and zero network calls. |
 | **Dual Desktop Shells** | Native support for both **Electron 43** (portable EXE) and **Tauri v2** (Rust backend with 5.4 MB EXE & 29 MB RAM footprint). |
@@ -205,7 +205,7 @@ npx tauri build
 ### 5. Test Suite Verification
 ```bash
 npm test
-# → 141 tests: 41 crypto/container/journal + 100 node checks
+# → 152 tests: 41 crypto/container/journal + 111 node checks
 ```
 
 ---
@@ -229,8 +229,8 @@ pcvault/
 │   ├── vault-crypto.mjs     # WebCrypto engine (PBKDF2, AES-GCM, BIP-39)
 │   ├── container.mjs        # .cvault container format encoder/decoder
 │   ├── journal.mjs          # Encrypted daily journal & streak manager
-│   ├── phantom-gallery.mjs  # 3D infinite draggable gallery physics engine
-│   ├── phantom-gallery-v2.mjs # Infinite gallery wall variant
+│   ├── otp.mjs              # Offline 2FA codes (RFC 6238)
+│   ├── phantom-gallery.mjs  # Phantom v5, the endless photo dome (WebGL2)
 │   ├── drift-wall.mjs       # Drifting gallery wall variant
 │   ├── particles.mjs        # Interactive constellation particle engine
 │   ├── wormhole.mjs         # Dynamic canvas wormhole background renderer
