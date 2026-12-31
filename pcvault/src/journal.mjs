@@ -186,3 +186,29 @@ export function exportYearMarkdown(blob, fmtDay) {
   }
   return parts.join('\n') + '\n';
 }
+
+// #tags across years, most used first: [['travel', 12], ...]. A tag counts once a day.
+export function journalTags(blobs) {
+  const counts = new Map();
+  for (const blob of blobs) {
+    for (const entry of Object.values(blob.days)) {
+      const tags = ((entry && entry.text) || '').toLowerCase().matchAll(/(?<![\p{L}\p{N}_#&/])#([\p{L}][\p{L}\p{N}_-]+)/gu);
+      for (const tag of new Set([...tags].map((m) => m[1]))) counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+  return [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+}
+
+// Unticked "[ ] something" lines, newest day first.
+export function openTasks(blobs) {
+  const tasks = [];
+  for (const blob of blobs) {
+    for (const [key, entry] of Object.entries(blob.days)) {
+      ((entry && entry.text) || '').split('\n').forEach((source, line) => {
+        const match = source.match(/^\s*(?:[-*]\s+)?\[ \]\s+(\S.*)$/);
+        if (match) tasks.push({ key, line, source, text: match[1].trim() });
+      });
+    }
+  }
+  return tasks.sort((a, b) => (a.key === b.key ? a.line - b.line : a.key < b.key ? 1 : -1));
+}

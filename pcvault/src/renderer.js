@@ -20,11 +20,11 @@ import { initWormhole } from './wormhole.mjs';
 import { ASCII_SCENES, configureAsciiMotion, initAscii, observePrint, refreshPrints } from './ascii.mjs';
 import { initParticles } from './particles.mjs';
 import { createPhantomGallery } from './phantom-gallery.mjs';
-import { createPhantomGalleryV2 } from './phantom-gallery-v2.mjs';
 import { createDriftWall } from './drift-wall.mjs';
+import { parseOtp, otpCode } from './otp.mjs';
 import {
   emptyYear, parseYearJSON, serializeYear, todayKey, yearKey, calcStreak, sortedDayKeys,
-  yearOf, searchYear, monthCells, exportYearMarkdown, entryWordCount,
+  yearOf, searchYear, exportYearMarkdown, entryWordCount, growthStage, dateKey, journalTags, openTasks,
 } from './journal.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -38,7 +38,6 @@ const LS_GALLERY = 'pcvault.galleryStyle'; // legacy machine-local fallback — 
 const LS_ORIGINALS = 'pcvault.originals'; // 'keep' (default) or 'delete' — offer to delete originals after verified import
 const LS_MOTION = 'pcvault.motion'; // 'system' (default) follows the OS, or 'full' / 'reduced'
 const LS_SECGROUPS = 'pcvault.secGroups'; // JSON { look, protect, vault } — collapsed settings groups
-const LS_PGADV = 'pcvault.pgAdv'; // '1' shows phantom grid numbers behind the advanced toggle
 const LS_SHIELD = 'pcvault.shield'; // 'on' blinds capture tools, anything else (default) leaves them working
 const IDLE_OPTIONS = [0, 1, 5, 15];
 
@@ -75,7 +74,7 @@ const state = {
   rotateStaged: null,// staged manifest — swaps live only on confirm
   idleTimer: null,
   galleryMode: false, // full-screen gallery view
-  galleryStyle: null, // controller for the active gallery style (phantom/phantom-v2/drift)
+  galleryStyle: null, // controller for the active gallery style (phantom/drift)
   galleryKind: null,  // name of the active gallery style
   galleryItems: [],   // the items handed to the active gallery controller
   journalTab: false,    // Journal tab active (vs Vault)
@@ -83,7 +82,7 @@ const state = {
   journalYear: null,    // the year the journal screen is showing
   secretsTab: false,    // Secrets tab active
   secretsCache: new Map(), // id → decrypted secret JSON — plaintext, wiped on lock
-  secretsFilter: 'all', // category filter
+  secretsFilter: 'all', // a category, or 'issues'
   secretsQuery: '',     // lowercased live query
   lifeCache: null,      // { dob, expectancy } — plaintext, wiped on lock (never localStorage)
   lifeOpen: false,      // year-progress sub-page open inside Journal
@@ -370,7 +369,7 @@ const ACTIONS = {
   'add-files': () => { addFilesViaDialog(); },
   gallery: toggleGallery,
   settings: openSettings,
-  lock: () => lock(),
+  lock: () => { lockSafely(); },
   reveal: revealVaultFile,
 };
 function runAction(name) {
@@ -410,13 +409,8 @@ function focusSearch() {
 }
 function focusJournalEntry() {
   showJournalTab();
-  requestAnimationFrame(() => {
-    const key = todayKey();
-    journalEditKey = key;
-    openJournalDay(key);
-    const ta = $('journalEntry');
-    if (ta) { ta.focus(); ta.select(); }
-  });
+  if (state.lifeOpen) toggleYearProgress(false);
+  openJournalDay(todayKey(), true);
 }
 function ensureHelpOverlay() {
   let el = $('shortcutsHelp');
@@ -449,7 +443,7 @@ function ensureHelpOverlay() {
         </div>
         <div><h4>journal</h4>
           <p><kbd>Ctrl</kbd>+<kbd>N</kbd> new entry (today)</p>
-          <p><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save entry</p>
+          <p><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save now (it also saves by itself)</p>
           <p><kbd>Ctrl</kbd>+<kbd>E</kbd> export year as markdown</p>
           <p><kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> prev / next year</p>
           <p><kbd>Ctrl</kbd>+<kbd>PageUp</kbd> / <kbd>PageDown</kbd> prev / next year</p>
@@ -459,7 +453,7 @@ function ensureHelpOverlay() {
           <p><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save secret</p>
           <p><kbd>Enter</kbd> save (when in form)</p>
           <p>generator drafts a local random secret</p>
-          <p>eye icon = reveal · copy clears in 30s</p>
+          <p>copied and shown values clear after 30s</p>
         </div>
         <div><h4>general</h4>
           <p><kbd>Ctrl</kbd>+<kbd>?</kbd> / <kbd>Ctrl</kbd>+<kbd>/</kbd> this help</p>
@@ -890,7 +884,19 @@ function lock() {
   journalEditKey = null;
   state.journalTab = false;
   if ($('journalEntry')) $('journalEntry').value = '';
-  if ($('journalOnThisDayText')) $('journalOnThisDayText').textContent = '';
+  journalDraft = null;
+  clearTimeout(journalTimer);
+  journalDamaged.clear();
+  for (const id of ['journalDayLabel', 'journalDayMeta', 'journalWords', 'journalCalendar', 'journalTags', 'journalTaskList', 'journalPastList', 'journalAddedList', 'journalStreak', 'yearWeeksGrid',
+    'secretsDetail', 'secretsFilterTabs', 'secretsEditorTitle']) {
+    if ($(id)) $(id).textContent = '';
+  }
+  stopOtp();
+  clearTimeout(secretRevealTimer);
+  secretSelected = null;
+  secretRevealed = secretDirty = false;
+  showSecretEditor(false);
+  if ($('secretsOtp')) $('secretsOtp').value = '';
   if ($('seedGrid')) $('seedGrid').textContent = '';
   for (const id of ['lsLived', 'lsLeft', 'lsTotal', 'lsTotalLabel', 'lsAge', 'lsPct', 'lsBday', 'lsEnds']) {
     if ($(id)) $(id).textContent = '';
@@ -908,7 +914,7 @@ function lock() {
   if ($('journalSearchRow')) $('journalSearchRow').classList.remove('has-query');
   if ($('secretsLabel')) $('secretsLabel').value = '';
   if ($('secretsUsername')) $('secretsUsername').value = '';
-  if ($('secretsSecret')) { $('secretsSecret').value = ''; $('secretsSecret').type = 'password'; }
+  if ($('secretsSecret')) { $('secretsSecret').value = ''; $('secretsSecret').classList.add('masked'); }
   if ($('secretsUrl')) $('secretsUrl').value = '';
   if ($('secretsNotes')) $('secretsNotes').value = '';
   // scrub rendered plaintext too — list rows hold labels, notes, and closures
@@ -926,8 +932,6 @@ function lock() {
   if ($('lifeExpectancyInput')) $('lifeExpectancyInput').value = '90';
   const lw = $('lifeWeeksGrid');
   if (lw) { lw.textContent = ''; delete lw.dataset.key; }
-  const ldec = $('lifeDecades');
-  if (ldec) ldec.textContent = '';
   if ($('journalYearProgress')) setHidden('journalYearProgress', true);
   showVaultTab();
   $('grid').querySelectorAll('.vault-photo-cell').forEach((c) => c.remove());
@@ -984,7 +988,7 @@ function resetIdle() {
   if (!min) return;
   state.idleTimer = setTimeout(() => {
     if (state.unlocked) {
-      lock();
+      lockSafely();
       toast(`locked after ${min} min idle`);
     }
   }, min * 60000);
@@ -1505,6 +1509,7 @@ async function decryptSecret(rec) {
         secret: String(obj.secret || ''),
         url: String(obj.url || ''),
         notes: String(obj.notes || ''),
+        otp: String(obj.otp || ''),
         updatedAt: Number(obj.updatedAt || rec.createdAt || Date.now()),
       };
       if (!sessionActive(session)) return null;
@@ -1514,68 +1519,128 @@ async function decryptSecret(rec) {
   } catch { return sessionActive(session) ? { label: '', category: 'login', username: '', secret: '', url: '', notes: '', updatedAt: rec.createdAt } : null; }
 }
 async function ensureSecretsCache() {
-  const session = state.sessionId;
-  const recs = secretRecords();
-  for (const r of recs) {
-    if (!sessionActive(session)) return;
-    if (!state.secretsCache.has(r.id)) await decryptSecret(r);
-  }
+  await Promise.all(secretRecords().map(decryptSecret));
+}
+// What each kind of secret calls its fields. A field a kind does not use stays
+// hidden unless an older record already has something in it.
+const SECRET_KINDS = {
+  login: { name: 'Login', many: 'Logins', username: 'Username', secret: 'Password', url: 'Website', otp: '2FA setup key', generate: true },
+  api: { name: 'API key', many: 'API keys', username: 'Account', secret: 'Key', url: 'Endpoint' },
+  ssh: { name: 'SSH', many: 'SSH', username: 'User and host', secret: 'Key or passphrase', generate: true },
+  phone: { name: 'Phone', many: 'Phones', username: 'Number', secret: 'PIN' },
+  card: { name: 'Card', many: 'Cards', username: 'Name on card', secret: 'Card number', notes: 'Expiry, security code, notes' },
+  note: { name: 'Note', many: 'Notes', notes: 'Note' },
+};
+const SECRET_INPUTS = { label: 'secretsLabel', username: 'secretsUsername', secret: 'secretsSecret', url: 'secretsUrl', otp: 'secretsOtp', notes: 'secretsNotes' };
+let secretSelected = null;  // id shown in the detail panel
+let secretRevealed = false;
+let secretRevealTimer = 0;
+let secretEditing = false;  // the editor is open
+let secretDirty = false;
+let otpTimer = 0;
+
+function setSecretMasked(masked) {
+  $('secretsSecret').classList.toggle('masked', masked);
+  $('secretsRevealBtn').textContent = masked ? 'Show' : 'Hide';
+  $('secretsRevealBtn').setAttribute('aria-pressed', String(!masked));
 }
 function setSecretCategory(cat) {
+  const kind = SECRET_KINDS[cat] || SECRET_KINDS.login;
   document.querySelectorAll('#secretsCategoryPills .vault-pill').forEach((b) => {
     const on = b.dataset.cat === cat;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
   });
+  for (const [field, id] of Object.entries(SECRET_INPUTS)) {
+    const row = $(id + 'Row');
+    if (!row) continue;
+    const used = field === 'label' || field === 'notes' || !!kind[field];
+    row.classList.toggle('hidden', !used && !$(id).value);
+    if (kind[field]) $(id + 'Name').textContent = kind[field];
+    else if (field === 'notes') $(id + 'Name').textContent = 'Notes';
+  }
+  setHidden('secretGen', !kind.generate);
 }
 function clearSecretsForm() {
   editingSecretId = null;
-  const s = $('secretsLabel'); if (s) s.value = '';
-  const u = $('secretsUsername'); if (u) u.value = '';
-  const p = $('secretsSecret'); if (p) { p.value = ''; p.type = 'password'; }
-  const url = $('secretsUrl'); if (url) url.value = '';
-  const notes = $('secretsNotes'); if (notes) notes.value = '';
+  secretDirty = false;
+  for (const id of Object.values(SECRET_INPUTS)) if ($(id)) $(id).value = '';
+  setSecretMasked(true);
   setSecretCategory('login');
-  const save = $('secretsSaveBtn'); if (save) save.textContent = 'save secret';
-  setHidden('secretsCancelBtn', true);
 }
 function secretsCategoryChoice() {
   const on = document.querySelector('#secretsCategoryPills .vault-pill.on');
   return on ? on.dataset.cat : 'login';
+}
+function showSecretEditor(open) {
+  secretEditing = open;
+  setHidden('secretsEditor', !open);
+  setHidden('secretsDetail', open);
+  $('secretsPane').classList.toggle('has-detail', open || !!secretSelected);
+}
+function openSecretEditor(id) {
+  clearSecretsForm();
+  const val = id && state.secretsCache.get(id);
+  if (val) {
+    editingSecretId = id;
+    for (const [field, input] of Object.entries(SECRET_INPUTS)) $(input).value = val[field] || '';
+    setSecretCategory(val.category);
+  }
+  $('secretsEditorTitle').textContent = val ? `Edit ${val.label}` : 'New secret';
+  stopOtp();
+  showSecretEditor(true);
+  $('secretsLabel').focus();
+}
+function closeSecretEditor() {
+  clearSecretsForm();
+  showSecretEditor(false);
+  renderSecretDetail();
+}
+function selectSecret(id) {
+  if (secretEditing && secretDirty) { toast('save or cancel your changes first'); return; }
+  if (secretEditing) clearSecretsForm();
+  secretSelected = id;
+  secretRevealed = false;
+  showSecretEditor(false); // also swaps the list for the secret in a narrow window
+  document.querySelectorAll('#secretsList .sv-row').forEach((row) => row.setAttribute('aria-pressed', String(row.dataset.id === id)));
+  renderSecretDetail();
 }
 async function saveSecret() {
   const session = state.sessionId;
   if (!state.unlocked || !state.dek) return;
   const btn = $('secretsSaveBtn');
   if (btn && btn.disabled) return;
-  const label = ($('secretsLabel').value || '').trim();
   const category = secretsCategoryChoice();
+  const label = ($('secretsLabel').value || '').trim();
   const username = ($('secretsUsername').value || '').trim();
   const secret = ($('secretsSecret').value || '');
   const url = ($('secretsUrl').value || '').trim();
   const notes = ($('secretsNotes').value || '').trim();
-  if (!label) { toast('label is required'); $('secretsLabel').focus(); return; }
-  if (!secret && category !== 'note') { toast('secret is required'); $('secretsSecret').focus(); return; }
+  const otp = ($('secretsOtp').value || '').trim();
+  if (!label) { toast('give it a name first'); $('secretsLabel').focus(); return; }
+  if (!secret && category !== 'note') { toast(`${SECRET_KINDS[category].secret.toLowerCase()} is empty`); $('secretsSecret').focus(); return; }
+  if (otp && !parseOtp(otp)) { toast("that 2FA setup key isn't valid. paste the key or otpauth:// link the site gives you."); $('secretsOtp').focus(); return; }
   const wasEditing = editingSecretId;
-  const updatedAt = Date.now();
-  const payload = JSON.stringify({ label, category, username, secret, url, notes, updatedAt });
+  const val = { label, category, username, secret, url, notes, updatedAt: Date.now(), ...(otp ? { otp } : {}) };
   setBusy(btn, true);
   try {
-    const bytes = new TextEncoder().encode(payload);
-    const rec = await encryptFile('secret', SECRET_MIME, label, bytes);
+    const rec = await encryptFile('secret', SECRET_MIME, label, new TextEncoder().encode(JSON.stringify(val)));
     if (!sessionActive(session) || !state.dek) return;
+    // Replace the old record only now that its replacement exists.
     if (wasEditing) {
-      // replace existing record — only now that the replacement exists
       state.items = state.items.filter((r) => r.id !== wasEditing);
       state.secretsCache.delete(wasEditing);
     }
-    // keep kind consistent for filtering
-    rec.kind = 'secret';
+    rec.kind = 'secret'; // keep kind consistent for filtering
     state.items.push(rec);
-    state.secretsCache.set(rec.id, { label, category, username, secret, url, notes, updatedAt });
+    state.secretsCache.set(rec.id, { otp: '', ...val });
+    if (wasEditing) editingSecretId = rec.id; // a retry after a failed save must not duplicate it
     await saveVault();
     if (!sessionActive(session)) return;
+    secretSelected = rec.id;
+    secretRevealed = false;
     clearSecretsForm();
+    showSecretEditor(false);
     await renderSecrets();
     toast(wasEditing ? 'secret updated' : 'secret saved');
   } catch (err) {
@@ -1587,10 +1652,12 @@ async function saveSecret() {
 async function deleteSecret(id) {
   state.items = state.items.filter((r) => r.id !== id);
   state.secretsCache.delete(id);
-  if (editingSecretId === id) clearSecretsForm();
-  await saveVault();
+  if (secretSelected === id) secretSelected = null;
+  try {
+    await saveVault();
+    toast('secret deleted');
+  } catch { toast("couldn't save that change"); }
   await renderSecrets();
-  toast('secret deleted');
 }
 function copyWithClear(text, label) {
   if (!text) return;
@@ -1634,7 +1701,7 @@ function renderSecretGenEstimate() {
   const lenVal = $('secretGenLenVal'); if (lenVal) lenVal.textContent = String(len);
   const alphabet = secretGenCharsets().join('').length;
   const bits = alphabet > 1 ? Math.round(len * Math.log2(alphabet)) : 0;
-  const ent = $('secretGenEntropy'); if (ent) ent.textContent = `length ${len} · about ${bits} bits`;
+  const ent = $('secretGenEntropy'); if (ent) ent.textContent = `${len} characters, ${bits >= 100 ? 'very strong' : bits >= 70 ? 'strong' : 'fair'}`;
 }
 function generateSecret() {
   const sets = secretGenCharsets();
@@ -1657,128 +1724,181 @@ function generateSecret() {
     if (j == null) { toast('secure randomness is unavailable on this device'); return; }
     const tmp = chars[i]; chars[i] = chars[j]; chars[j] = tmp;
   }
-  const field = $('secretsSecret');
-  if (field) { field.value = chars.slice(0, len).join(''); field.type = 'text'; }
-  toast('secret generated — shown in the secret field');
+  $('secretsSecret').value = chars.slice(0, len).join('');
+  secretDirty = true;
+  setSecretMasked(false);
 }
+// Problems worth fixing, worked out on this device from the unlocked values.
+function secretIssues() {
+  const uses = new Map();
+  for (const val of state.secretsCache.values()) {
+    if (val.category === 'login' && val.secret) uses.set(val.secret, (uses.get(val.secret) || 0) + 1);
+  }
+  return (val) => {
+    if (val.category !== 'login' || !val.secret) return [];
+    const issues = [];
+    if (uses.get(val.secret) > 1) issues.push('Reused');
+    if (vaultPassScore(val.secret) < 3) issues.push('Weak');
+    return issues;
+  };
+}
+
 async function renderSecrets() {
   const session = state.sessionId;
   if (!state.unlocked) return;
   await ensureSecretsCache();
   if (!sessionActive(session)) return;
+  const issuesOf = secretIssues();
+  const all = secretRecords().map((rec) => ({ rec, val: state.secretsCache.get(rec.id) }))
+    .map((row) => (row.val ? row : { ...row, val: { category: 'note', label: "Can't be read", username: 'Damaged record', secret: '', url: '', notes: '' } }));
+  for (const row of all) row.issues = issuesOf(row.val);
+
+  // Only offer filters that lead somewhere.
+  const counts = { all: all.length, issues: all.filter((row) => row.issues.length).length };
+  for (const { val } of all) counts[val.category] = (counts[val.category] || 0) + 1;
+  if (!counts[state.secretsFilter]) state.secretsFilter = 'all';
+  const filter = state.secretsFilter;
+  const names = { all: 'All', issues: 'Needs attention', ...Object.fromEntries(Object.entries(SECRET_KINDS).map(([id, kind]) => [id, kind.many])) };
+  $('secretsFilterTabs').replaceChildren(...['all', 'issues', ...SECRET_CATEGORIES].filter((id) => counts[id]).map((id) => {
+    const chip = make('button', 'sv-filter', names[id]);
+    chip.dataset.cat = id;
+    chip.setAttribute('aria-pressed', String(id === filter));
+    chip.append(make('span', '', String(counts[id])));
+    return chip;
+  }));
+
+  const query = state.secretsQuery || '';
+  const rows = all.filter(({ val, issues }) =>
+    (filter === 'all' || (filter === 'issues' ? issues.length : val.category === filter)) &&
+    (!query || [val.label, val.username, val.url, val.notes, SECRET_KINDS[val.category].name].join(' ').toLowerCase().includes(query)));
+  rows.sort((a, b) => a.val.label.localeCompare(b.val.label, undefined, { sensitivity: 'base', numeric: true }));
+
+  if (!all.some(({ rec }) => rec.id === secretSelected)) secretSelected = null;
+  if (!secretSelected && rows.length && window.matchMedia?.('(min-width: 860px)').matches) secretSelected = rows[0].rec.id;
   const list = $('secretsList');
-  const countEl = $('secretsEntryCount');
-  const count2 = $('secretsCount');
-  if (!list) return;
-  const q = (state.secretsQuery || '').toLowerCase();
-  const cat = state.secretsFilter || 'all';
-  const recs = secretRecords();
-  // build filtered list with decrypted values
-  const rows = [];
-  for (const r of recs) {
-    const v = await decryptSecret(r);
-    if (!sessionActive(session)) return;
-    if (!v) continue;
-    if (cat !== 'all' && v.category !== cat) continue;
-    if (q) {
-      const hay = (v.label + ' ' + v.username + ' ' + v.url + ' ' + v.notes + ' ' + v.category).toLowerCase();
-      if (!hay.includes(q)) continue;
-    }
-    rows.push({ rec: r, val: v });
+  if (!rows.length) list.replaceChildren(make('p', 'jr-empty', all.length ? 'Nothing matches.' : 'Passwords, keys, cards and notes live here. Choose New to add the first one.'));
+  else {
+    list.replaceChildren(...rows.map(({ rec, val, issues }) => {
+      const row = make('button', 'sv-row');
+      row.dataset.id = rec.id;
+      row.setAttribute('aria-pressed', String(rec.id === secretSelected));
+      const text = make('span', 'sv-row-text');
+      text.append(make('b', '', val.label || 'Untitled'), make('span', '', val.username || SECRET_KINDS[val.category].name));
+      row.append(make('span', 'sv-mark', (val.label.trim()[0] || '?').toUpperCase()), text);
+      if (issues.length) row.append(make('span', 'sv-issue', issues[0]));
+      return row;
+    }));
   }
-  rows.sort((a, b) => (b.val.updatedAt || 0) - (a.val.updatedAt || 0));
-  list.textContent = '';
-  if (countEl) countEl.textContent = rows.length ? rows.length + ' secret' + (rows.length === 1 ? '' : 's') : '';
-  if (count2) { count2.textContent = rows.length ? rows.length + ' of ' + recs.length : ''; setHidden('secretsCount', !q && cat === 'all'); }
-  if (!rows.length) {
-    const wrap = document.createElement('div');
-    wrap.className = 'empty-state secrets-empty-state';
-    const art = document.createElement('pre');
-    art.className = 'empty-ascii';
-    art.setAttribute('aria-hidden', 'true');
-    art.textContent = [
-      '      .--------.',
-      '     /          \\',
-      '    /  .------.  \\',
-      '   |  |  .--.  |  |',
-      '   |  |  |oo|  |  |',
-      "   |  |  '--'  |  |",
-      '   |  |        |  |',
-      "   |  '--------'  |",
-      '    \\            /',
-      "     '----------'",
-    ].join('\n');
-    const empty = document.createElement('p');
-    empty.className = 'secrets-empty';
-    if (q || cat !== 'all') empty.textContent = 'nothing matches.';
-    else empty.textContent = recs.length ? 'nothing matches.' : 'no secrets yet. add one above.';
-    wrap.appendChild(art);
-    wrap.appendChild(empty);
-    list.appendChild(wrap);
+  if (!secretEditing) showSecretEditor(false);
+  renderSecretDetail();
+}
+
+function stopOtp() { clearInterval(otpTimer); otpTimer = 0; }
+function hideSecretValue() {
+  clearTimeout(secretRevealTimer);
+  if (!secretRevealed) return;
+  secretRevealed = false;
+  renderSecretDetail();
+}
+
+function renderSecretDetail() {
+  stopOtp();
+  const panel = $('secretsDetail');
+  const id = secretSelected;
+  const val = id && state.secretsCache.get(id);
+  if (!val && id) { // damaged: say so, and leave deleting it to the owner
+    const gone = make('button', 'sv-btn', 'Delete this record');
+    let sure = false;
+    gone.addEventListener('click', () => { if (sure) deleteSecret(id); else { sure = true; gone.textContent = 'Delete for good?'; } });
+    panel.replaceChildren(make('h2', 'jr-title', "Can't be read"), make('p', 'jr-meta', 'This record is damaged. A backup of your vault may still have it, so check there before deleting.'), gone);
     return;
   }
-  for (const { rec, val } of rows) {
-    const row = document.createElement('div');
-    row.className = 'secrets-row';
-    row.dataset.id = rec.id;
-    const head = document.createElement('div');
-    head.className = 'secrets-row-head';
-    const catEl = document.createElement('span');
-    catEl.className = 'secrets-cat';
-    catEl.textContent = val.category;
-    const labelEl = document.createElement('span');
-    labelEl.className = 'secrets-label';
-    labelEl.textContent = val.label;
-    const timeEl = document.createElement('span');
-    timeEl.className = 'secrets-time';
-    timeEl.textContent = new Date(val.updatedAt).toLocaleDateString();
-    head.appendChild(catEl); head.appendChild(labelEl); head.appendChild(timeEl);
-    const meta = document.createElement('div');
-    meta.className = 'secrets-meta';
-    if (val.username) { const s = document.createElement('span'); s.textContent = val.username; s.title = val.username; meta.appendChild(s); }
-    if (val.url && /^(https?:\/\/)/i.test(val.url)) { const a = document.createElement('a'); a.href = val.url; a.textContent = val.url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'secrets-url'; meta.appendChild(a); }
-    const actions = document.createElement('div');
-    actions.className = 'secrets-actions-row';
-    const copyUser = document.createElement('button'); copyUser.className = 'icon-btn small'; copyUser.title = 'copy username'; copyUser.textContent = 'user';
-    copyUser.addEventListener('click', () => copyWithClear(val.username, 'username'));
-    const copySecret = document.createElement('button'); copySecret.className = 'icon-btn small'; copySecret.title = 'copy secret (clears in 30s)'; copySecret.textContent = 'copy';
-    copySecret.addEventListener('click', () => copyWithClear(val.secret, 'secret'));
-    const reveal = document.createElement('button'); reveal.className = 'icon-btn small'; reveal.title = 'reveal'; reveal.innerHTML = ic('eye');
-    let revealed = false;
-    const secretDots = document.createElement('span'); secretDots.className = 'secrets-dots'; secretDots.textContent = val.secret ? '••••••••' : '';
-    reveal.addEventListener('click', () => { revealed = !revealed; secretDots.textContent = revealed ? val.secret : (val.secret ? '••••••••' : ''); reveal.innerHTML = ic(revealed ? 'eyeOff' : 'eye'); });
-    const editBtn = document.createElement('button'); editBtn.className = 'icon-btn small'; editBtn.title = 'edit'; editBtn.textContent = 'edit';
-    editBtn.addEventListener('click', () => {
-      editingSecretId = rec.id;
-      $('secretsLabel').value = val.label;
-      setSecretCategory(val.category);
-      $('secretsUsername').value = val.username;
-      $('secretsSecret').value = val.secret;
-      $('secretsUrl').value = val.url;
-      $('secretsNotes').value = val.notes;
-      const save = $('secretsSaveBtn'); if (save) save.textContent = 'update secret';
-      setHidden('secretsCancelBtn', false);
-      $('secretsLabel').focus();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-    const delBtn = document.createElement('button'); delBtn.className = 'icon-btn small danger'; delBtn.title = 'delete'; delBtn.textContent = 'del';
-    delBtn.addEventListener('click', () => {
-      if (delBtn.dataset.arm !== '1') {
-        delBtn.dataset.arm = '1'; delBtn.classList.add('armed'); delBtn.textContent = 'sure?';
-        delBtn._t = setTimeout(() => { delBtn.dataset.arm = ''; delBtn.classList.remove('armed'); delBtn.textContent = 'del'; }, 3500);
-        return;
-      }
-      clearTimeout(delBtn._t);
-      deleteSecret(rec.id);
-    });
-    actions.appendChild(secretDots); actions.appendChild(reveal); actions.appendChild(copyUser); actions.appendChild(copySecret); actions.appendChild(editBtn); actions.appendChild(delBtn);
-    row.appendChild(head);
-    if (meta.childNodes.length) row.appendChild(meta);
-    if (val.notes) { const n = document.createElement('p'); n.className = 'secrets-notes'; n.textContent = val.notes; row.appendChild(n); }
-    row.appendChild(actions);
-    list.appendChild(row);
+  if (!val) { panel.replaceChildren(); return; }
+  const kind = SECRET_KINDS[val.category];
+  const button = (text, action, className = 'sv-btn') => {
+    const el = make('button', className, text);
+    el.addEventListener('click', action);
+    return el;
+  };
+  const field = (name, value, ...actions) => {
+    const row = make('div', 'sv-field');
+    const box = make('div', 'sv-value');
+    box.append(value);
+    const tools = make('div', 'sv-tools');
+    tools.append(...actions);
+    row.append(make('span', 'sv-name', name), box, tools);
+    return row;
+  };
+
+  const head = make('header', 'sv-head');
+  const title = make('div', '');
+  title.append(make('h2', 'jr-title', val.label || 'Untitled'), make('p', 'jr-meta', `${kind.name}, last edited ${new Date(val.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`));
+  head.append(button('Back', () => { secretSelected = null; $('secretsPane').classList.remove('has-detail'); renderSecretDetail(); }, 'sv-btn sv-back'), title);
+
+  const body = make('div', 'sv-fields');
+  if (val.username) body.append(field(kind.username || 'Username', val.username, button('Copy', () => copyWithClear(val.username, (kind.username || 'username').toLowerCase()))));
+  if (val.secret) {
+    const text = make('span', secretRevealed ? 'sv-secret' : 'sv-secret sv-dots', secretRevealed ? val.secret : '••••••••••••');
+    const show = button(secretRevealed ? 'Hide' : 'Show', () => {
+      if (secretRevealed) { hideSecretValue(); return; }
+      secretRevealed = true;
+      clearTimeout(secretRevealTimer);
+      secretRevealTimer = setTimeout(hideSecretValue, 30000); // do not leave it on screen
+      renderSecretDetail();
+      panel.querySelector('.sv-show')?.focus();
+    }, 'sv-btn sv-show');
+    body.append(field(kind.secret || 'Secret', text, show, button('Copy', () => copyWithClear(val.secret, (kind.secret || 'secret').toLowerCase()), 'sv-btn sv-main')));
   }
-  if (!list.classList.contains('settled')) setTimeout(() => list.classList.add('settled'), 700);
+  const otp = parseOtp(val.otp);
+  if (otp) {
+    const code = make('span', 'sv-code', '');
+    const left = make('progress', 'sv-left');
+    left.max = otp.period;
+    left.setAttribute('aria-hidden', 'true');
+    const holder = document.createDocumentFragment();
+    holder.append(code, left);
+    let current = '';
+    const session = state.sessionId;
+    const refresh = async () => {
+      const digits = await otpCode(otp);
+      if (!sessionActive(session) || secretSelected !== id || !otpTimer) return;
+      current = digits;
+      code.textContent = digits.slice(0, digits.length >> 1) + ' ' + digits.slice(digits.length >> 1);
+      left.value = otp.period - (Date.now() / 1000) % otp.period;
+    };
+    otpTimer = setInterval(refresh, 1000);
+    refresh();
+    body.append(field('2FA code', holder, button('Copy', () => copyWithClear(current, 'code'))));
+  }
+  if (val.url) {
+    const web = /^https?:\/\//i.test(val.url);
+    const link = make(web ? 'a' : 'span', 'sv-link', val.url.replace(/^https?:\/\//i, '').replace(/\/$/, ''));
+    if (web) { link.href = val.url; link.target = '_blank'; link.rel = 'noopener'; }
+    body.append(field(kind.url || 'Website', link, button('Copy', () => copyWithClear(val.url, 'link'))));
+  }
+  if (val.notes) body.append(field(val.category === 'note' ? 'Note' : 'Notes', make('p', 'sv-notes', val.notes), button('Copy', () => copyWithClear(val.notes, 'note'))));
+
+  const parts = [head];
+  const issues = secretIssues()(val);
+  if (issues.length) {
+    const others = [...state.secretsCache.entries()].filter(([other, v]) => other !== id && v.category === 'login' && v.secret === val.secret).map(([, v]) => v.label);
+    const advice = [];
+    if (others.length) advice.push(`${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''} ${others.length === 1 ? 'uses' : 'use'} this same password. If one site leaks it, the others open too.`);
+    if (issues.includes('Weak')) advice.push('This password is short or simple enough to guess. Edit it and generate a longer one.');
+    const note = make('div', 'sv-advice');
+    note.append(...advice.map((text) => make('p', '', text)));
+    parts.push(note);
+  }
+  const remove = make('button', 'sv-btn', 'Delete');
+  let armed = 0;
+  remove.addEventListener('click', () => {
+    if (armed) { clearTimeout(armed); deleteSecret(id); return; }
+    remove.textContent = 'Delete for good?';
+    armed = setTimeout(() => { armed = 0; remove.textContent = 'Delete'; }, 3500);
+  });
+  const foot = make('footer', 'sv-foot');
+  foot.append(button('Edit', () => openSecretEditor(id)), remove);
+  panel.replaceChildren(...parts, body, foot);
 }
 
 // ---- life data (DOB + expectancy) — encrypted record, never localStorage ----
@@ -1890,53 +2010,35 @@ function lifeStats(dobStr, expectancy) {
 }
 
 // ---- full-screen gallery (style-agnostic) ----
-// Three controller styles share one item contract: phantom (Framer port),
-// phantom-v2 (the PhantomInfiniteGallery v4 demo port — the "Infinite Gallery
-// Wall" with the pixel-locked SVG divider grid) and drift (React Bits
-// port). All consume the same array of decrypted items and report clicks back
-// through onItemClick; only the module that renders them differs. The plumbing
-// below is style-neutral.
+// Two controller styles share one item contract: phantom (the WebGL photo
+// dome) and drift (React Bits port, plain DOM). Both take the same array of
+// decrypted items and report clicks back through onItemClick.
 // The gallery style is stored INSIDE the vault file (manifest.prefs.galleryStyle)
 // so it travels with the vault — open the same .cvault on another PC and it
 // comes back. localStorage is only a pre-unlock fallback / one-time migration:
 // before a vault is loaded there's no manifest to read, and on first unlock the
 // stored pick (if any) is folded into the file.
 function galleryStyleChoice() {
-  const fromFile = state.manifest && state.manifest.prefs && state.manifest.prefs.galleryStyle;
-  if (fromFile === 'drift' || fromFile === 'phantom' || fromFile === 'phantom-v2') return fromFile;
-  const v = localStorage.getItem(LS_GALLERY);
-  return v === 'drift' ? 'drift' : v === 'phantom-v2' ? 'phantom-v2' : 'phantom';
+  const saved = state.manifest?.prefs?.galleryStyle || localStorage.getItem(LS_GALLERY);
+  return saved === 'drift' ? 'drift' : 'phantom'; // older phantom versions open as the current one
 }
 
 // Fold the legacy machine-local pick into the vault file on first unlock so it
 // becomes part of the manifest from then on. Returns true if it changed.
 function adoptGalleryStyleIntoFile() {
   if (!state.manifest) return false;
-  const inFile = state.manifest.prefs && state.manifest.prefs.galleryStyle;
-  if (inFile === 'drift' || inFile === 'phantom' || inFile === 'phantom-v2') return false;
+  if (state.manifest.prefs?.galleryStyle) return false;
   if (!state.manifest.prefs) state.manifest.prefs = {};
-  const legacy = localStorage.getItem(LS_GALLERY);
-  state.manifest.prefs.galleryStyle = legacy === 'drift' ? 'drift' : legacy === 'phantom-v2' ? 'phantom-v2' : 'phantom';
+  state.manifest.prefs.galleryStyle = galleryStyleChoice();
   return true;
 }
 
-// Phantom wall grid prefs — ride in the vault file (manifest.prefs) like the
-// style itself, so they travel with the vault. pgCols/pgRows size the base
-// grid (x:y), pgScale multiplies tile sizes (50–250%). Rows 0 = auto.
-function pgGridPrefs() {
-  const p = (state.manifest && state.manifest.prefs) || {};
-  const cols = parseInt(p.pgCols, 10);
-  const rows = parseInt(p.pgRows, 10);
-  const scale = parseFloat(p.pgScale);
-  return {
-    cols: Number.isFinite(cols) ? Math.max(1, Math.min(16, cols)) : 5,
-    rows: Number.isFinite(rows) ? Math.max(0, Math.min(30, rows)) : 0,
-    scale: Number.isFinite(scale) ? Math.max(0.5, Math.min(2.5, scale)) : 1,
-  };
+// Photo size on the phantom wall — rides in the vault file like the style itself.
+function galleryScale() {
+  const scale = parseFloat(state.manifest?.prefs?.pgScale);
+  return Number.isFinite(scale) ? Math.max(0.6, Math.min(1.8, scale)) : 1;
 }
 
-// Render the pills so the selected style reads as active; the phantom-only
-// grid x:y + scale controls show only when the phantom wall is the choice.
 function renderGalleryPills() {
   const choice = galleryStyleChoice();
   document.querySelectorAll('#galleryStylePills .vault-pill').forEach((p) => {
@@ -1944,79 +2046,38 @@ function renderGalleryPills() {
     p.classList.toggle('on', on);
     p.setAttribute('aria-pressed', String(on));
   });
-  const cfg = document.getElementById('pgGridSettings');
-  if (cfg) cfg.classList.toggle('hidden', !(choice === 'phantom-v2' && pgAdvancedOpen()));
-  const tog = document.getElementById('pgAdvancedToggle');
-  if (tog) {
-    tog.classList.toggle('hidden', choice !== 'phantom-v2');
-    tog.setAttribute('aria-expanded', String(pgAdvancedOpen()));
-  }
-  renderPgGridSettingsInputs();
-}
-
-// Sync the input controls with the current prefs.
-function renderPgGridSettingsInputs() {
-  const g = pgGridPrefs();
-  const c = document.getElementById('pgColsInput');
-  const r = document.getElementById('pgRowsInput');
-  const s = document.getElementById('pgScaleInput');
-  const sv = document.getElementById('pgScaleVal');
-  if (c) c.value = String(g.cols);
-  if (r) r.value = g.rows > 0 ? String(g.rows) : ''; // empty = auto
-  if (s) s.value = String(Math.round(g.scale * 100));
-  if (sv) sv.textContent = Math.round(g.scale * 100) + '%';
+  setHidden('pgGridSettings', choice !== 'phantom');
+  const percent = Math.round(galleryScale() * 100);
+  $('pgScaleInput').value = String(percent);
+  $('pgScaleVal').textContent = percent + '%';
 }
 
 // Build the style-specific controller into the #phantomGallery host.
 function makeGalleryController(kind) {
   const host = $('phantomGallery');
-  if (kind === 'drift') {
-    return createDriftWall(host, {
-        columnsMin: 2,
-        tileWidth: 220,
-        tileHeight: 150,
-        gap: 16,
-        speed: 42,
-        direction: 'up',
-        variance: 0.45,
-        parallax: 0.6,
-        lift: 64,
-        fade: 0.6,
-        dim: 0.55,
-        overlayColor: '#171014', // vault warm near-black — matches the item viewer stage
-        onItemClick: (id) => openItem(id),
-      });
-  }
-  if (kind === 'phantom-v2') {
-    const g = pgGridPrefs(); // user-set grid x:y + scale (manifest.prefs, travels with the vault)
-    return createPhantomGalleryV2(host, {
-        ground: '#171014', // warm near-black — matches the item viewer stage
-        cols: g.cols,
-        fixedRows: g.rows,
-        tileScale: g.scale,
-        // no HUD: the v5 wall ships without zoom pills — the interactions are
-        // hold-to-zoom, drag with inertia, cursor parallax (per user request)
-        onItemClick: (item) => openItem(item.id),
-      });
-  }
-  return createPhantomGallery(host, {
-        backgroundColor: '#171014', // warm near-black — matches the item viewer stage
-        textColor: '#8f8986',
-        border: { width: 1, style: 'solid', color: 'rgba(251,246,243,0.9)' },
-        hoverColor: 'rgba(255,85,136,0.6)',
-        cellSize: 240,
-        gap: 14,
-        cellPadding: 12,
-        arcAmount: 0.6,
-        arcMaxAngleDeg: 28,
-        arcAxis: 'horizontal',
-        edgeFade: 0.25,
-        parallaxStrength: 0.08,
-        parallaxEase: 0.12,
-        throwFriction: 0.92,
-        throwVelocityScale: 1,
-        onItemClick: (item) => openItem(item.id),
-      });
+  const ground = document.body.classList.contains('theme-mono') ? '#0c0c0c' : '#171014';
+  const phantom = kind === 'phantom' && createPhantomGallery(host, {
+    ground,
+    tileScale: galleryScale(),
+    reduced: reducedMotion,
+    onItemClick: (item) => openItem(item.id),
+  });
+  // Without WebGL2 the plain-DOM wall still works.
+  return phantom || createDriftWall(host, {
+    columnsMin: 2,
+    tileWidth: 220,
+    tileHeight: 150,
+    gap: 16,
+    speed: 42,
+    direction: 'up',
+    variance: 0.45,
+    parallax: 0.6,
+    lift: 64,
+    fade: 0.6,
+    dim: 0.55,
+    overlayColor: ground,
+    onItemClick: (id) => openItem(id),
+  });
 }
 
 // Destroy any active gallery controller so the host is clean for a rebuild.
@@ -2161,11 +2222,9 @@ async function populateGallery() {
       publish(rec.id, url);
     } catch { /* stays dark */ }
   }
-  // Phantom gallery re-reads each item's thumbUrl every frame, so an in-place
-  // mutation shows immediately without a rebuild. The drift wall bakes img.src
+  // The phantom wall picks up each thumbUrl as it lands. The drift wall bakes img.src
   // at tile-build time, so thumbnails that landed mid-hydrate would stay dark
-  // until a rebuild — rebuild it once after hydration so they appear. (Skip
-  // phantom: rebuilding would also reset the user's scroll/zoom.)
+  // until a rebuild — rebuild it once after hydration so they appear.
   if (hydrated && state.galleryKind === 'drift') {
     if (!alive()) { hideGalleryProgress(); return; }
     state.galleryStyle.setItems(items);
@@ -2186,6 +2245,7 @@ function toggleGallery() {
     if ($('galleryExitBtn')) setHidden('galleryExitBtn', false);
     ensureGalleryController();
     populateGallery();
+    $('phantomGallery').focus({ preventScroll: true });
   } else {
     state.galleryMode = false;
     galleryHydrateSeq++;
@@ -2203,32 +2263,38 @@ function toggleGallery() {
   }
 }
 
-// ---- journal (writing-first) ----
+// ---- journal ----
 // One encrypted record per year. The record's ciphertext is the year blob JSON;
-// decrypt-once into state.journalCache, wiped on lock. Nothing journal-related
-// ever touches disk in plaintext.
+// decrypted once into state.journalCache, wiped on lock. Writing saves itself:
+// every save replaces the year record, one at a time and in order.
 const JOURNAL_MIME = 'application/x-vault-journal';
-let journalEditKey = null; // the day currently open in the editor (a date key)
+const JOURNAL_SAVE_MS = 900;
+let journalEditKey = null; // the day open in the editor (a date key)
+let journalDraft = null;   // { key, text, mood } typed but not yet saved
+let journalTimer = 0;
+let journalSaving = 0;
+let journalQueue = Promise.resolve();
+let journalMood = '';
+const journalDamaged = new Set(); // years that could not be read — never overwritten
 const JOURNAL_PROMPTS = [
-  'what stayed with you from today?',
-  'what did you notice that you usually walk past?',
-  'what is one thing you want to remember about today?',
-  'what felt heavier than it needed to?',
-  'who or what made today easier?',
-  'what are you looking forward to tomorrow?',
-  'what did you say no to, and how did it feel?',
-  'what small thing went right?',
-  'what would you tell yourself a year from now about today?',
-  'what do you want to let go of before sleep?',
-  'what are you quietly proud of?',
-  'what does your body need tonight?',
+  'What stayed with you from today?',
+  'What did you notice that you usually walk past?',
+  'What is one thing you want to remember about today?',
+  'What felt heavier than it needed to?',
+  'Who or what made today easier?',
+  'What are you looking forward to tomorrow?',
+  'What did you say no to, and how did it feel?',
+  'What small thing went right?',
+  'What would you tell yourself a year from now about today?',
+  'What do you want to let go of before sleep?',
+  'What are you quietly proud of?',
+  'What does your body need tonight?',
 ];
 let journalPromptIndex = 0;
 function renderJournalPrompt(step = 0) {
   const el = $('journalPrompt');
-  if (!el || !JOURNAL_PROMPTS.length) return;
-  const n = JOURNAL_PROMPTS.length;
-  journalPromptIndex = ((journalPromptIndex + step) % n + n) % n;
+  if (!el) return;
+  journalPromptIndex = (journalPromptIndex + step + JOURNAL_PROMPTS.length) % JOURNAL_PROMPTS.length;
   el.textContent = JOURNAL_PROMPTS[journalPromptIndex];
 }
 
@@ -2252,31 +2318,40 @@ async function journalForYear(year) {
     try {
       const blob = parseYearJSON(new TextDecoder().decode(plain));
       if (!sessionActive(session)) return emptyYear(year);
-      state.journalCache.set(year, blob);
-      return blob;
+      // Two readers can race here; both must end up editing the same object.
+      if (!state.journalCache.has(year)) state.journalCache.set(year, blob);
+      journalDamaged.delete(year);
+      return state.journalCache.get(year);
     } finally {
       vaultWipeRaw(plain);
     }
   } catch (e) {
-    if (!sessionActive(session)) return emptyYear(year);
-    // tampered/damaged year — surface as empty rather than crash the journal
-    const empty = emptyYear(year);
-    state.journalCache.set(year, empty);
-    return empty;
+    // Show nothing, but remember why: saving over this year would destroy it.
+    if (sessionActive(session)) journalDamaged.add(year);
+    return emptyYear(year);
   }
 }
 
-async function saveJournalEntry(year, key, text, mood) {
+function saveJournalEntry(year, key, text, mood) {
+  journalSaving++;
+  const run = journalQueue.then(() => writeJournalEntry(year, key, text, mood)).finally(() => { journalSaving--; });
+  journalQueue = run.catch(() => {});
+  return run;
+}
+async function writeJournalEntry(year, key, text, mood) {
   const session = state.sessionId;
   if (!state.unlocked || !state.dek) return;
   const blob = await journalForYear(year);
   if (!sessionActive(session)) return;
-  if ((!text || !text.trim()) && !mood) {
-    delete blob.days[key]; // empty entry → remove the day (plant uprooted)
+  if (journalDamaged.has(year)) throw new Error('journal year unreadable');
+  const before = blob.days[key];
+  const words = (text || '').trim();
+  if (!words && !mood) {
+    if (!before) return;
+    delete blob.days[key];
   } else {
-    blob.days[key] = { text: (text || '').trim(), mood: mood || '', updatedAt: Date.now() };
+    blob.days[key] = { ...before, text: words, mood: mood || '', updatedAt: Date.now() };
   }
-  // replace the year record wholesale — the old ciphertext and its wrapped key die.
   // Encrypt first, swap after: a crash between the two can only leave the old
   // record in place, never a hole.
   const bytes = new TextEncoder().encode(serializeYear(blob));
@@ -2285,8 +2360,47 @@ async function saveJournalEntry(year, key, text, mood) {
   state.items = state.items.filter((r) => !(r.kind === 'journal' && r.year === year));
   rec.year = year;
   state.items.push(rec);
-  state.journalCache.set(year, blob);
   await saveVault();
+}
+
+function setJournalStatus(text) {
+  const btn = $('journalSaveBtn');
+  if (btn) btn.textContent = text;
+}
+function noteJournalEdit() {
+  if ($('journalEntry').readOnly) return; // an unreadable year is never written
+  journalDraft = { key: journalEditKey || todayKey(), text: $('journalEntry').value, mood: journalMood };
+  setJournalStatus('Save now');
+  renderJournalWords();
+  clearTimeout(journalTimer);
+  journalTimer = setTimeout(flushJournal, JOURNAL_SAVE_MS);
+}
+// Save whatever has been typed. Resolves to false only if it could not be saved.
+async function flushJournal() {
+  clearTimeout(journalTimer);
+  const draft = journalDraft;
+  if (!draft) { await journalQueue; return true; }
+  const session = state.sessionId;
+  journalDraft = null;
+  setJournalStatus('Saving…');
+  try {
+    await saveJournalEntry(yearKey(draft.key), draft.key, draft.text, draft.mood);
+    if (!sessionActive(session)) return true;
+    if (!journalDraft) setJournalStatus('Saved');
+    if (state.journalTab) renderJournalSide();
+    return true;
+  } catch (err) {
+    if (!sessionActive(session)) return false;
+    if (!journalDraft) journalDraft = draft; // keep it for the next attempt
+    setJournalStatus('Not saved. Try again');
+    if (journalDamaged.has(yearKey(draft.key))) toast(`${yearKey(draft.key)} can't be read right now, so it was left untouched. Copy your text, then reopen the vault.`);
+    return false;
+  }
+}
+// Locking wipes the page, so give typed words a moment to reach the disk first.
+async function lockSafely() {
+  if (journalDraft || journalSaving) await Promise.race([flushJournal(), sleep(2500)]);
+  lock();
 }
 
 function prettyDay(key) {
@@ -2294,25 +2408,13 @@ function prettyDay(key) {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 }
 
-// Export the visible year as a markdown document — the "your words are never
-// locked in" guarantee. Same save-dialog + write path as item export.
 async function saveCurrentJournalEntry() {
-  const btn = $('journalSaveBtn');
-  const key = journalEditKey || todayKey();
-  const year = yearKey(key);
-  const mood = document.querySelector('#journalMoodRow .journal-mood.on')?.dataset.mood || '';
-  setBusy(btn, true);
-  try {
-    await saveJournalEntry(year, key, $('journalEntry').value, mood);
-    toast('saved');
-    await renderJournal();
-  } catch (err) {
-    toast("couldn't save the entry");
-  } finally {
-    setBusy(btn, false);
-  }
+  noteJournalEdit();
+  return flushJournal();
 }
 
+// Export the visible year as a markdown document — the "your words are never
+// locked in" guarantee. Same save-dialog + write path as item export.
 async function handleJournalExport() {
   if (!state.unlocked || state.journalYear == null) return;
   const api = window.vaultAPI;
@@ -2324,7 +2426,9 @@ async function handleJournalExport() {
   const year = state.journalYear;
   setBusy(btn, true);
   try {
+    await flushJournal();
     const blob = await journalForYear(year);
+    if (journalDamaged.has(year)) throw new Error('unreadable');
     const md = exportYearMarkdown(blob, prettyDay);
     const dst = await api.saveFileAs(`${year}.md`);
     if (!dst) return;
@@ -2337,190 +2441,258 @@ async function handleJournalExport() {
   }
 }
 
-// Journal moods are stored as semantic keys ("growing", "sunny", ...). Older
-// vaults saved the plant-planet emoji ("🌱", "☀️", ...) instead — LEGACY_MOOD
-// maps those to the same key so an old entry keeps its mood. Everything renders
-// as a crisp line icon (no raw emoji) to match the rest of the UI.
-const JOURNAL_MOODS = ['growing', 'blooming', 'sunny', 'rainy', 'quiet', 'loving'];
+// Moods keep their original stored keys; the page shows plain words for them.
+// Older vaults saved emoji instead, which map to the same keys.
+const MOOD_WORDS = { sunny: 'happy', quiet: 'calm', growing: 'hopeful', blooming: 'proud', loving: 'loved', rainy: 'low' };
 const LEGACY_MOOD = { '🌱': 'growing', '🌸': 'blooming', '☀️': 'sunny', '🌧️': 'rainy', '🍂': 'quiet', '❤️': 'loving' };
-const MOOD_ICON_PATH = {
-  growing: '<path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/>',
-  blooming: '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5z"/>',
-  sunny: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
-  rainy: '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><line x1="16" y1="14" x2="16" y2="20"/><line x1="12" y1="15" x2="12" y2="21"/><line x1="8" y1="14" x2="8" y2="20"/>',
-  quiet: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
-  loving: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
-};
 function moodKey(mood) {
-  return JOURNAL_MOODS.includes(mood) ? mood : (LEGACY_MOOD[mood] || '');
-}
-function moodIcon(mood) {
-  const p = MOOD_ICON_PATH[moodKey(mood) || ''];
-  return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (p || '') + '</svg>';
+  return MOOD_WORDS[mood] ? mood : (LEGACY_MOOD[mood] || '');
 }
 function setMoodSelection(mood) {
-  const key = moodKey(mood);
-  document.querySelectorAll('#journalMoodRow .journal-mood').forEach((b) => {
-    const on = key !== '' && b.dataset.mood === key;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', String(on));
-  });
+  journalMood = moodKey(mood);
+  document.querySelectorAll('#journalMoodRow .jr-mood').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mood === journalMood)));
 }
 
-function openJournalDay(key) {
+// Small DOM builder for the journal and secrets lists: text only, never markup.
+function make(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text != null) el.textContent = text;
+  if (tag === 'button') el.type = 'button';
+  return el;
+}
+
+function journalYears() {
+  const years = new Set([yearOf(new Date()), ...state.items.filter((r) => r.kind === 'journal' && r.year).map((r) => r.year)]);
+  return [...years].sort((a, b) => b - a);
+}
+async function allJournals() {
+  return (await Promise.all(journalYears().map(journalForYear)));
+}
+
+function renderJournalWords() {
+  const words = entryWordCount($('journalEntry').value);
+  $('journalWords').textContent = words ? `${words} word${words === 1 ? '' : 's'}` : '';
+  setHidden('journalPromptRow', words > 0);
+}
+
+async function openJournalDay(key, focus = false) {
   const session = state.sessionId;
+  const leaving = journalEditKey;
+  if (journalDraft && leaving !== key && !(await flushJournal())) return; // never drop unsaved words
+  if (!sessionActive(session)) return;
   journalEditKey = key;
   const year = yearKey(key);
+  const blob = await journalForYear(year);
+  if (!sessionActive(session) || journalEditKey !== key || journalDraft) return;
+  const entry = blob.days[key] || {};
+  const [y, m, d] = key.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  $('journalDayLabel').textContent = date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', ...(y === yearOf(new Date()) ? {} : { year: 'numeric' }) });
+  $('journalDayMeta').textContent = date.toLocaleDateString(undefined, { weekday: 'long' }) + (key === todayKey() ? ', today' : '');
+  const damaged = journalDamaged.has(year);
+  $('journalEntry').value = entry.text || '';
+  $('journalEntry').readOnly = damaged;
+  $('journalEntry').placeholder = damaged ? `${year} can't be read right now. Nothing here will be changed.` : 'Write…';
+  setMoodSelection(entry.mood || '');
+  setJournalStatus(entry.text || entry.mood ? 'Saved' : 'Saves as you write');
+  renderJournalWords();
+  $('journalNext').disabled = key >= todayKey();
+  $('journalToday').disabled = key === todayKey();
+  if (state.journalYear !== year) { state.journalYear = year; await renderJournalSide(); } else markJournalDay();
+  if (focus) $('journalEntry').focus({ preventScroll: true });
+  renderJournalExtras(key);
+}
+function stepJournalDay(delta) {
+  const [y, m, d] = (journalEditKey || todayKey()).split('-').map(Number);
+  const next = dateKey(new Date(y, m - 1, d + delta));
+  if (next <= todayKey()) openJournalDay(next);
+}
+function changeJournalYear(delta) {
+  const now = yearOf(new Date());
+  const year = Math.min(now, (state.journalYear || now) + delta);
+  if (year === state.journalYear) return;
   journalForYear(year).then((blob) => {
-    if (!sessionActive(session) || journalEditKey !== key) return;
-    const entry = blob.days[key] || {};
-    $('journalDayLabel').textContent = prettyDay(key);
-    $('journalEntry').value = entry.text || '';
-    setMoodSelection(entry.mood || '');
+    const keys = sortedDayKeys(blob);
+    openJournalDay(year === now ? todayKey() : keys[keys.length - 1] || `${year}-12-31`);
   });
 }
 
-function shortDay(key) {
-  const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase();
+function markJournalDay() {
+  document.querySelectorAll('#journalPane [data-day]').forEach((el) => {
+    const on = el.dataset.day === journalEditKey;
+    if (on) el.setAttribute('aria-current', 'date'); else el.removeAttribute('aria-current');
+    if (el.classList.contains('jr-cell')) el.tabIndex = on ? 0 : -1;
+  });
 }
 
-// The 12-month calendar grid — plain DOM built from the pure monthCells().
-function renderCalendar(blob, matches) {
-  const year = blob.year;
+// The year at a glance: one row per month, one cell per day, darker for longer
+// entries. Cells outside a search fade back.
+function renderYearMap(blob, matches) {
+  const map = $('journalCalendar');
+  const year = state.journalYear;
   const today = todayKey();
-  const matchSet = new Set(matches || []);
-  const monthNames = [...Array(12)].map((_, m) =>
-    new Date(year, m, 1).toLocaleDateString(undefined, { month: 'long' }));
-  const dows = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  const cal = $('journalCalendar');
-  cal.classList.toggle('animate', cal.dataset.year !== String(year));
-  cal.dataset.year = String(year);
-  cal.textContent = '';
-  for (let m = 0; m < 12; m++) {
-    const wrap = document.createElement('div');
-    wrap.className = 'calendar-month';
-    const name = document.createElement('h4');
-    name.className = 'calendar-month-name';
-    name.textContent = monthNames[m];
-    const days = document.createElement('div');
-    days.className = 'cal-days';
-    for (const d of dows) {
-      const dow = document.createElement('span');
-      dow.className = 'cal-dow';
-      dow.textContent = d;
-      days.appendChild(dow);
+  const found = matches && new Set(matches);
+  const rows = document.createDocumentFragment();
+  for (let month = 0; month < 12; month++) {
+    const row = make('div', 'jr-month');
+    row.append(make('span', 'jr-month-name', new Date(year, month, 1).toLocaleDateString(undefined, { month: 'short' }).slice(0, 3)));
+    const days = new Date(year, month + 1, 0).getDate();
+    for (let day = 1; day <= days; day++) {
+      const key = dateKey(new Date(year, month, day));
+      const entry = blob.days[key];
+      const cell = make('button', 'jr-cell');
+      cell.dataset.day = key;
+      cell.dataset.level = String(entry ? Math.max(1, growthStage(entryWordCount(entry.text))) : 0);
+      if (key === today) cell.classList.add('today');
+      if (found && !found.has(key)) cell.classList.add('faded');
+      cell.disabled = key > today && !entry;
+      cell.title = `${day} ${new Date(year, month, 1).toLocaleDateString(undefined, { month: 'long' })}${entry ? `, ${entryWordCount(entry.text)} words` : ''}`;
+      cell.setAttribute('aria-label', cell.title);
+      row.append(cell);
     }
-    for (const week of monthCells(year, m)) {
-      for (const cell of week) {
-        if (!cell.key) {
-          const blank = document.createElement('span');
-          blank.className = 'cal-day empty';
-          days.appendChild(blank);
-          continue;
-        }
-        const btn = document.createElement('button');
-        btn.className = 'cal-day';
-        btn.textContent = String(cell.day);
-        if (blob.days[cell.key]) btn.classList.add('has-entry');
-        if (cell.key === today) btn.classList.add('today');
-        if (matchSet.has(cell.key)) btn.classList.add('match');
-        btn.addEventListener('click', () => openJournalDay(cell.key));
-        days.appendChild(btn);
-      }
-    }
-    wrap.appendChild(name);
-    wrap.appendChild(days);
-    cal.appendChild(wrap);
+    rows.append(row);
   }
+  map.replaceChildren(rows);
 }
 
-// Reverse-chronological entry list — date, mood, first line, word count.
-function renderEntryList(blob, matches) {
+const JOURNAL_LIST_MAX = 200;
+function renderEntryList(found, query) {
   const list = $('journalEntryList');
-  list.textContent = '';
-  const keys = (matches && matches.length ? matches : sortedDayKeys(blob)).slice().reverse();
-  $('journalEntryCount').textContent = keys.length ? `${keys.length} entr${keys.length === 1 ? 'y' : 'ies'}` : '';
-  if (!keys.length) {
-    const wrap = document.createElement('div');
-    wrap.className = 'empty-state journal-empty-state';
-    const art = document.createElement('pre');
-    art.className = 'empty-ascii';
-    art.setAttribute('aria-hidden', 'true');
-    art.textContent = [
-      '    .--------.',
-      '    |  .--.  |',
-      '    |  |  |  |',
-      "    |  '--'  |",
-      '    |  .--.  |',
-      '    |  |  |  |',
-      "    |  '--'  |",
-      '    |  ~~~~  |',
-      "    '--------'",
-    ].join('\n');
-    const empty = document.createElement('p');
-    empty.className = 'journal-empty';
-    empty.textContent = matches && matches.length === 0
-      ? "nothing matches that search."
-      : 'no entries yet this year. the first line of today is waiting.';
-    wrap.appendChild(art);
-    wrap.appendChild(empty);
-    list.appendChild(wrap);
+  $('journalEntryCount').textContent = found.length ? String(found.length) : '';
+  if (!found.length) {
+    list.replaceChildren(make('p', 'jr-empty', query ? 'Nothing matches that search.' : 'Nothing written this year yet.'));
     return;
   }
-  for (const key of keys) {
-    const e = blob.days[key] || {};
-    const text = (e.text || '').trim();
-    const row = document.createElement('button');
-    row.className = 'journal-entry-row';
-    const date = document.createElement('span');
-    date.className = 'journal-entry-date';
-    date.textContent = shortDay(key);
-    const mood = document.createElement('span');
-    mood.className = 'journal-entry-mood';
-    mood.title = moodKey(e.mood || '');
-    mood.innerHTML = e.mood ? moodIcon(e.mood) : '';
-    const preview = document.createElement('span');
-    preview.className = 'journal-entry-preview';
-    preview.textContent = text.split('\n')[0] || '(no text)';
-    const words = document.createElement('span');
-    words.className = 'journal-entry-words';
-    words.textContent = entryWordCount(text) ? `${entryWordCount(text)} words` : '';
-    row.appendChild(date);
-    row.appendChild(mood);
-    row.appendChild(preview);
-    row.appendChild(words);
-    row.addEventListener('click', () => openJournalDay(key));
-    list.appendChild(row);
+  const out = document.createDocumentFragment();
+  let group = '';
+  for (const { key, entry } of found.slice(0, JOURNAL_LIST_MAX)) {
+    const [y, m, d] = key.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    const heading = date.toLocaleDateString(undefined, query ? { month: 'long', year: 'numeric' } : { month: 'long' });
+    if (heading !== group) { group = heading; out.append(make('h4', 'jr-group', heading)); }
+    const row = make('button', 'jr-row');
+    row.dataset.day = key;
+    const when = make('span', 'jr-row-day');
+    when.append(make('b', '', String(d)), date.toLocaleDateString(undefined, { weekday: 'short' }));
+    row.append(when, make('span', 'jr-row-text', (entry.text || '').trim().replace(/\s+/g, ' ') || MOOD_WORDS[moodKey(entry.mood)] || ''));
+    out.append(row);
   }
+  if (found.length > JOURNAL_LIST_MAX) out.append(make('p', 'jr-empty', `Showing the newest ${JOURNAL_LIST_MAX} of ${found.length}. Search to narrow it down.`));
+  list.replaceChildren(out);
 }
 
-async function renderOnThisDay(blob, year) {
+let journalSideSeq = 0;
+async function renderJournalSide() {
   const session = state.sessionId;
-  const txt = $('journalOnThisDayText');
-  const mmdd = todayKey().slice(5); // month-day of today
-  const years = new Set();
-  for (const rec of state.items) {
-    if (rec.kind === 'journal' && rec.year && rec.year !== year) years.add(rec.year);
-  }
-  const past = [...years].sort((a, b) => b - a);
-  for (const y of past) {
-    const b = await journalForYear(y);
-    if (!sessionActive(session)) return;
-    const key = `${y}-${mmdd}`;
-    const e = b.days[key];
-    if (e && e.text) {
-      txt.textContent = `a year ago (${y}): ${e.text}`;
-      setHidden('journalOnThisDayText', false);
-      return;
+  const seq = ++journalSideSeq;
+  const year = state.journalYear || yearOf(new Date());
+  const query = $('journalSearchInput').value.trim();
+  const blobs = await allJournals();
+  if (!sessionActive(session) || seq !== journalSideSeq) return;
+  const blob = blobs.find((b) => b.year === year) || await journalForYear(year);
+  if (!sessionActive(session) || seq !== journalSideSeq) return;
+  const scope = query ? blobs : [blob];
+  const found = scope.flatMap((b) => searchYear(b, query).map((key) => ({ key, entry: b.days[key] }))).sort((a, b) => (a.key < b.key ? 1 : -1));
+  $('journalYearBtn').textContent = String(year);
+  $('journalYearNext').disabled = year >= yearOf(new Date());
+  $('journalListTitle').textContent = query ? 'Matches from all years' : 'Entries';
+  const streak = calcStreak(blobs.flatMap(sortedDayKeys));
+  const count = Object.keys(blob.days).length;
+  $('journalStreak').textContent = [count ? `${count} day${count === 1 ? '' : 's'} written` : '', streak > 1 && year === yearOf(new Date()) ? `${streak} in a row` : ''].filter(Boolean).join(', ');
+  renderYearMap(blob, query ? found.map((f) => f.key) : null);
+  renderEntryList(found, query);
+  const tags = journalTags(blobs).slice(0, 8);
+  $('journalTags').replaceChildren(...tags.map(([tag]) => {
+    const chip = make('button', 'jr-tag', '#' + tag);
+    chip.setAttribute('aria-pressed', String(query.toLowerCase() === '#' + tag));
+    return chip;
+  }));
+  setHidden('journalTags', !tags.length);
+  renderJournalTasks(blobs);
+  markJournalDay();
+}
+
+function renderJournalTasks(blobs) {
+  const tasks = openTasks(blobs);
+  setHidden('journalTasks', !tasks.length);
+  const more = tasks.length > 8 ? [make('p', 'jr-empty', `and ${tasks.length - 8} older. Tick some off to see them.`)] : [];
+  $('journalTaskList').replaceChildren(...tasks.slice(0, 8).map((task) => {
+    const row = make('div', 'jr-task');
+    const tick = make('button', 'jr-tick');
+    tick.setAttribute('aria-label', `Mark done: ${task.text}`);
+    tick.addEventListener('click', () => finishTask(task));
+    const text = make('button', 'jr-task-text', task.text);
+    text.dataset.day = task.key;
+    row.append(tick, text);
+    return row;
+  }), ...more);
+}
+async function finishTask(task) {
+  const session = state.sessionId;
+  if (!(await flushJournal()) || !sessionActive(session)) return;
+  const blob = await journalForYear(yearKey(task.key));
+  const entry = blob.days[task.key];
+  const lines = entry ? entry.text.split('\n') : [];
+  if (!sessionActive(session) || lines[task.line] !== task.source) { renderJournalSide(); return; }
+  lines[task.line] = task.source.replace('[ ]', '[x]');
+  try {
+    await saveJournalEntry(yearKey(task.key), task.key, lines.join('\n'), entry.mood);
+  } catch { toast("couldn't save that"); }
+  if (!sessionActive(session)) return;
+  if (journalEditKey === task.key && !journalDraft) openJournalDay(task.key);
+  renderJournalSide();
+}
+
+// Under the page: the same date in other years, and files added that day.
+async function renderJournalExtras(key) {
+  const session = state.sessionId;
+  const alive = () => sessionActive(session) && journalEditKey === key;
+  const blobs = await allJournals();
+  if (!alive()) return;
+  const year = yearKey(key);
+  const past = blobs.filter((b) => b.year !== year && b.days[b.year + key.slice(4)]?.text).slice(0, 3);
+  setHidden('journalOnThisDay', !past.length);
+  $('journalPastList').replaceChildren(...past.map((b) => {
+    const day = b.year + key.slice(4);
+    const row = make('button', 'jr-past');
+    row.dataset.day = day;
+    row.append(make('b', '', String(b.year)), make('span', '', b.days[day].text));
+    return row;
+  }));
+  const files = vaultItems().filter((r) => dateKey(new Date(r.createdAt)) === key);
+  setHidden('journalAdded', !files.length);
+  $('journalAddedTitle').textContent = files.length === 1 ? 'Added to the vault that day' : `${files.length} files added to the vault that day`;
+  await ensureNames();
+  if (!alive()) return;
+  $('journalAddedList').replaceChildren(...files.slice(0, 8).map((rec) => {
+    const tile = make('button', 'jr-file');
+    const name = state.nameCache.get(rec.id) || 'file';
+    tile.title = name;
+    tile.setAttribute('aria-label', `Open ${name}`);
+    const paint = (url) => { const img = make('img'); img.alt = ''; img.src = url; tile.replaceChildren(img); };
+    const cached = state.thumbCache.get(rec.id);
+    if (cached) paint(cached);
+    else {
+      tile.append(make('span', '', shortName(name)));
+      if (canAutoThumbnail(rec)) {
+        (rec.kind === 'video' ? videoThumbUrl(rec) : thumbUrl(rec)).then((url) => {
+          if (!sessionActive(session)) return;
+          state.thumbCache.set(rec.id, url);
+          if (alive()) paint(url);
+        }).catch(() => {});
+      }
     }
-  }
-  setHidden('journalOnThisDayText', true);
+    tile.addEventListener('click', () => { clearSearch(); $('fileType').value = ''; openItem(rec.id); });
+    return tile;
+  }));
 }
 
 function toggleYearProgress(force) {
   state.lifeOpen = typeof force === 'boolean' ? force : !state.lifeOpen;
   setHidden('journalYearProgress', !state.lifeOpen);
+  setHidden('journalPage', state.lifeOpen);
+  $('lifeOpenBtn').setAttribute('aria-expanded', String(state.lifeOpen));
   if (state.lifeOpen) renderYearProgress();
 }
 async function renderYearProgress() {
@@ -2529,7 +2701,7 @@ async function renderYearProgress() {
   const year = state.journalYear || yearOf(new Date());
   const yp = yearProgress(year);
   const stats = $('yearProgressStats');
-  if (stats) stats.textContent = `${yp.passed} of ${yp.total} days · ${yp.remaining} left · ${yp.pct}%`;
+  if (stats) stats.textContent = yp.remaining ? `Day ${yp.passed} of ${year}, ${yp.remaining} to go` : `The last day of ${year}`;
   const grid = $('yearWeeksGrid');
   if (grid) {
     grid.textContent = '';
@@ -2563,43 +2735,11 @@ async function renderYearProgress() {
   set('lsLived', st.weeksLived.toLocaleString());
   set('lsLeft', st.weeksRemaining.toLocaleString());
   set('lsTotal', st.totalWeeks.toLocaleString());
-  set('lsTotalLabel', `total at ${life.expectancy} years`);
+  set('lsTotalLabel', `if you reach ${life.expectancy}`);
   set('lsAge', String(st.ageYears));
   set('lsPct', st.percent + '%');
   set('lsBday', String(st.daysToNext));
-  set('lsEnds', st.weekendsLeft.toLocaleString());
-  // decade ruler (file logic: full past decades, partial current, glow on lit)
-  const dec = $('lifeDecades');
-  if (dec) {
-    dec.textContent = '';
-    const segs = Math.floor(life.expectancy / 10) + 1;
-    for (let d = 0; d < segs; d++) {
-      const start = d * 10;
-      const end = start + 10;
-      let fill = 0;
-      let lit = false;
-      if (st.exactAge >= end) { fill = 100; lit = true; }
-      else if (st.exactAge >= start) {
-        fill = Math.max(0, Math.min(100, Math.round(((st.exactAge - start) / 10) * 100)));
-        lit = true;
-      }
-      const seg = document.createElement('div');
-      seg.className = 'life-decade';
-      const bar = document.createElement('div');
-      bar.className = 'life-decade-bar';
-      const f = document.createElement('div');
-      f.className = 'life-decade-fill' + (lit ? ' lit' : '');
-      f.style.width = fill + '%';
-      bar.appendChild(f);
-      const lab = document.createElement('div');
-      lab.className = 'life-decade-lab';
-      lab.textContent = start + ' yrs';
-      seg.appendChild(bar);
-      seg.appendChild(lab);
-      dec.appendChild(seg);
-    }
-  }
-  // weeks grid (file: lived black, current emerald, future white, ring every 520)
+  // one row per year, one cell per week
   const lwGrid = $('lifeWeeksGrid');
   if (lwGrid) {
     const key = life.dob + '|' + life.expectancy;
@@ -2611,7 +2751,7 @@ async function renderYearProgress() {
         const lived = i < st.weeksLived;
         const cur = i === Math.max(0, st.weeksLived - 1);
         const b = document.createElement('div');
-        b.className = 'lw-box' + (cur ? ' now' : lived ? ' done' : '') + (i % 520 === 0 ? ' decade' : '');
+        b.className = 'lw-box' + (cur ? ' now' : lived ? ' done' : '');
         b.title = lived ? `week ${i + 1} lived` : `week ${i + 1}`;
         frag.appendChild(b);
       }
@@ -2619,84 +2759,15 @@ async function renderYearProgress() {
     }
   }
 }
-const HERO_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-function drawHeroMeridian(year, yp) {
-  const rail = $('journalRail');
-  if (!rail) return;
-  rail.querySelectorAll('.rail-tick,.rail-name').forEach((el) => el.remove());
-  for (let m = 0; m < 12; m++) {
-    const dim = new Date(year, m + 1, 0).getDate();
-    const start = Math.round((new Date(year, m, 1) - new Date(year, 0, 1)) / 86400000) / yp.total * 100;
-    const mid = start + (dim / 2) / yp.total * 100;
-    const tick = document.createElement('div');
-    tick.className = 'rail-tick';
-    tick.style.left = start + '%';
-    rail.appendChild(tick);
-    const name = document.createElement('div');
-    name.className = 'rail-name' + (mid < yp.pct ? ' done' : '');
-    name.style.left = mid + '%';
-    name.textContent = HERO_MONTHS[m];
-    rail.appendChild(name);
-  }
-  rail.style.setProperty('--p', yp.pct + '%');
-  const now = new Date();
-  const mer = $('journalMeridian');
-  if (mer) mer.classList.toggle('is-edge', year !== now.getFullYear());
-  const marker = $('journalMarker');
-  if (marker) {
-    setHidden('journalMarker', year !== now.getFullYear());
-    const lab = $('journalMarkerLabel');
-    if (lab) lab.textContent = now.getDate() + ' ' + HERO_MONTHS[now.getMonth()];
-  }
-}
 async function renderJournal() {
-  const session = state.sessionId;
   if (!state.unlocked) return;
-  const year = state.journalYear || yearOf(new Date());
-  state.journalYear = year;
-  const blob = await journalForYear(year);
-  if (!sessionActive(session) || state.journalYear !== year) return;
-  const yp = yearProgress(year);
-  const btn = $('journalYearBtn');
-  if (btn) {
-    btn.textContent = String(year);
-    btn.title = `view year progress — ${yp.pct}% of ${year} passed`;
-    btn.setAttribute('aria-label', `view year progress — ${yp.pct}% of ${year} passed`);
-  }
-  const streak = calcStreak(sortedDayKeys(blob));
-  $('journalStreak').textContent = streak
-    ? `${streak} day${streak === 1 ? '' : 's'} in a row`
-    : 'write your first entry today';
-  drawHeroMeridian(year, yp);
-  // default editor day: today for the current year, else the latest entry in that
-  // year (or Jan 1) — it must stay inside the year being shown, or a save would
-  // write the entry into the wrong year record.
-  if (!journalEditKey || yearKey(journalEditKey) !== year) {
-    if (year === yearOf(new Date())) {
-      journalEditKey = todayKey();
-    } else {
-      const keys = sortedDayKeys(blob);
-      journalEditKey = keys.length ? keys[keys.length - 1] : `${year}-01-01`;
-    }
-  }
-  openJournalDay(journalEditKey);
-  renderOnThisDay(blob, year);
-  applyJournalSearch();
+  await openJournalDay(journalEditKey || todayKey());
+  await renderJournalSide();
   if (state.lifeOpen) renderYearProgress();
 }
 
 function applyJournalSearch() {
-  const q = $('journalSearchInput') ? $('journalSearchInput').value : '';
-  const year = state.journalYear;
-  if (!state.unlocked || year == null) return;
-  journalForYear(year).then((blob) => {
-    if (!state.unlocked || state.journalYear !== year) return;
-    // an empty query is "no search", not "match everything" — pass null so the
-    // calendar only shows its normal entry dots and the list is unfiltered
-    const matches = q.trim() ? searchYear(blob, q) : null;
-    renderCalendar(blob, matches);
-    renderEntryList(blob, matches);
-  });
+  if (state.unlocked) renderJournalSide();
 }
 
 // v-tabs indicator — one shared pill slides behind the active tab (Phase 1 kit).
@@ -2725,35 +2796,6 @@ function placeTabsIndicator(animate) {
   ind.style.transform = 'translateX(' + (el.offsetLeft - 3) + 'px)';
   if (animate === false) requestAnimationFrame(() => { ind.style.transitionDuration = ''; });
 }
-// Generic sliding segmented control (same pill mechanic as .v-tabs).
-// Returns { select, place } or null when the markup is absent.
-function wireSegBar(wrapId, indId, onPick) {
-  const wrap = $(wrapId);
-  const ind = $(indId);
-  if (!wrap || !ind) return null;
-  const tabs = Array.from(wrap.querySelectorAll('.v-tab'));
-  function place(el, animate) {
-    if (!el || !el.offsetWidth) return;
-    if (animate === false) ind.style.transitionDuration = '0ms';
-    ind.style.width = el.offsetWidth + 'px';
-    ind.style.transform = 'translateX(' + (el.offsetLeft - 3) + 'px)';
-    if (animate === false) requestAnimationFrame(() => { ind.style.transitionDuration = ''; });
-  }
-  function select(el, animate) {
-    tabs.forEach((t) => t.setAttribute('aria-selected', String(t === el)));
-    place(el, animate);
-    if (onPick) onPick(el);
-  }
-  tabs.forEach((t) => t.addEventListener('click', () => select(t, true)));
-  return { select, place };
-}
-let secretsFilterSeg = null;
-function placeSecretsSegs() {
-  const wrap = $('secretsFilterTabs');
-  if (!wrap || !secretsFilterSeg) return;
-  const cur = wrap.querySelector('.v-tab[aria-selected="true"]');
-  if (cur) secretsFilterSeg.place(cur, false);
-}
 function clearJournalSearch(blur) {
   const input = $('journalSearchInput');
   if (input) input.value = '';
@@ -2772,6 +2814,7 @@ function clearSecretsSearch(blur) {
   renderSecrets();
 }
 function showJournalTab() {
+  stopOtp();
   if (state.galleryMode) toggleGallery();
   state.journalTab = true;
   state.secretsTab = false;
@@ -2787,6 +2830,7 @@ function showJournalTab() {
 }
 
 function showVaultTab() {
+  stopOtp();
   state.journalTab = false;
   state.secretsTab = false;
   setTabsSelected();
@@ -2809,7 +2853,6 @@ function showSecretsTab() {
   setHidden('secretsPane', false);
   if ($('addFilesBtn')) setHidden('addFilesBtn', true);
   if ($('galleryToggleBtn')) setHidden('galleryToggleBtn', true);
-  requestAnimationFrame(() => { placeSecretsSegs(); });
   renderSecrets();
 }
 
@@ -3567,10 +3610,6 @@ function renderGroups() {
     setHidden(bodyId, !open);
   });
 }
-function pgAdvancedOpen() {
-  try { return localStorage.getItem(LS_PGADV) === '1'; } catch { return false; }
-}
-
 function shieldOn() {
   try { return localStorage.getItem(LS_SHIELD) === 'on'; } catch { return false; }
 }
@@ -3679,7 +3718,7 @@ function paletteActionList() {
     { id: 'settings', label: 'settings', hint: 'Ctrl+,', run: openSettings },
     { id: 'theme', label: 'toggle theme (cream / mono)', hint: 'theme', run: () => setTheme(themeChoice() === 'mono' ? 'cream' : 'mono') },
     { id: 'help', label: 'keyboard shortcuts', hint: 'Ctrl+/', run: showHelp },
-    { id: 'lock', label: 'lock vault', hint: 'Ctrl+L', run: () => lock() },
+    { id: 'lock', label: 'lock vault', hint: 'Ctrl+L', run: () => runAction('lock') },
   ];
 }
 function paletteResults(query) {
@@ -3896,9 +3935,9 @@ function wire() {
   if (addBtn) addBtn.addEventListener('click', () => runAction('add-files'));
   // v-tabs: re-seat the sliding pill after fonts settle + on resize (both snap, like the kit); arrows move between tabs
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => { setTabsSelected(); placeTabsIndicator(false); placeSecretsSegs(); });
+    document.fonts.ready.then(() => { setTabsSelected(); placeTabsIndicator(false); });
   }
-  window.addEventListener('resize', () => { placeTabsIndicator(false); placeSecretsSegs(); });
+  window.addEventListener('resize', () => { placeTabsIndicator(false); });
   const tablist = $('vaultTabs');
   if (tablist) tablist.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -3920,12 +3959,23 @@ function wire() {
   });
   const ssc = $('secretsSearchClear');
   if (ssc) ssc.addEventListener('click', () => clearSecretsSearch(false));
-  secretsFilterSeg = wireSegBar('secretsFilterTabs', 'secretsFilterInd', (el) => {
-    state.secretsFilter = (el && el.dataset.cat) || 'all';
+  $('secretsFilterTabs').addEventListener('click', (e) => {
+    const chip = e.target.closest('.sv-filter');
+    if (!chip) return;
+    state.secretsFilter = chip.dataset.cat;
     renderSecrets();
   });
+  $('secretsList').addEventListener('click', (e) => {
+    const row = e.target.closest('.sv-row');
+    if (row) selectSecret(row.dataset.id);
+  });
+  $('secretsNewBtn').addEventListener('click', () => {
+    if (secretEditing && secretDirty) { toast('save or cancel your changes first'); return; }
+    openSecretEditor(null);
+  });
+  $('secretsEditor').addEventListener('input', (e) => { if (!e.target.closest('#secretGen')) secretDirty = true; });
   document.querySelectorAll('#secretsCategoryPills .vault-pill').forEach((b) => {
-    b.addEventListener('click', () => setSecretCategory(b.dataset.cat));
+    b.addEventListener('click', () => { secretDirty = true; setSecretCategory(b.dataset.cat); });
   });
   const secGenLen = $('secretGenLen');
   if (secGenLen) secGenLen.addEventListener('input', renderSecretGenEstimate);
@@ -3938,28 +3988,56 @@ function wire() {
   const secSave = $('secretsSaveBtn');
   if (secSave) secSave.addEventListener('click', () => saveSecret());
   const secCancel = $('secretsCancelBtn');
-  if (secCancel) secCancel.addEventListener('click', () => { clearSecretsForm(); toast('canceled'); });
-  const secReveal = $('secretsRevealBtn');
-  if (secReveal) {
-    // press-and-hold to peek; the click that follows a hold is swallowed so a
-    // peek always ends hidden, while keyboard clicks still toggle
-    let revealHeld = false;
-    secReveal.addEventListener('pointerdown', () => { const inp = $('secretsSecret'); if (inp) inp.type = 'text'; });
-    const hide = () => { const inp = $('secretsSecret'); if (inp) inp.type = 'password'; };
-    secReveal.addEventListener('pointerup', () => { hide(); revealHeld = true; });
-    secReveal.addEventListener('pointerleave', hide);
-    secReveal.addEventListener('click', () => {
-      if (revealHeld) { revealHeld = false; return; }
-      const inp = $('secretsSecret'); if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+  if (secCancel) secCancel.addEventListener('click', closeSecretEditor);
+  $('secretsRevealBtn').addEventListener('click', () => setSecretMasked(!$('secretsSecret').classList.contains('masked')));
+  // Enter saves, except in a key that may need several lines
+  for (const id of ['secretsLabel', 'secretsUsername', 'secretsSecret', 'secretsUrl', 'secretsOtp']) {
+    $(id).addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || (id === 'secretsSecret' && ['ssh', 'api'].includes(secretsCategoryChoice()))) return;
+      e.preventDefault();
+      saveSecret();
     });
   }
-  // Enter in secrets form saves
-  ['secretsLabel','secretsUsername','secretsSecret','secretsUrl'].forEach((id) => {
-    const el = $(id);
-    if (el) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveSecret(); } });
+  document.querySelectorAll('#journalMoodRow .jr-mood').forEach((b) => {
+    b.addEventListener('click', () => { setMoodSelection(b.dataset.mood === journalMood ? '' : b.dataset.mood); noteJournalEdit(); });
   });
-  document.querySelectorAll('#journalMoodRow .journal-mood').forEach((b) => {
-    b.addEventListener('click', () => setMoodSelection(b.dataset.mood));
+  $('journalEntry').addEventListener('input', noteJournalEdit);
+  $('journalPrev').addEventListener('click', () => stepJournalDay(-1));
+  $('journalNext').addEventListener('click', () => stepJournalDay(1));
+  $('journalToday').addEventListener('click', () => openJournalDay(todayKey(), true));
+  $('journalTodoBtn').addEventListener('click', () => {
+    const box = $('journalEntry');
+    if (box.readOnly) return;
+    const before = box.value.slice(0, box.selectionStart);
+    box.focus();
+    box.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + '[ ] ', box.selectionStart, box.selectionEnd, 'end');
+    noteJournalEdit();
+  });
+  // Every day shown anywhere in the journal opens with one click.
+  $('journalPane').addEventListener('click', (e) => {
+    const day = e.target.closest('[data-day]');
+    if (day) { if (state.lifeOpen) toggleYearProgress(false); openJournalDay(day.dataset.day); return; }
+    const tag = e.target.closest('.jr-tag');
+    if (!tag) return;
+    $('journalSearchInput').value = tag.getAttribute('aria-pressed') === 'true' ? '' : tag.textContent;
+    $('journalSearchRow').classList.toggle('has-query', !!$('journalSearchInput').value);
+    applyJournalSearch();
+  });
+  $('journalCalendar').addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -31, ArrowDown: 31 }[e.key];
+    if (!step || e.altKey || !e.target.dataset.day) return;
+    e.preventDefault();
+    const cells = [...document.querySelectorAll('.jr-cell')];
+    const at = cells.indexOf(e.target);
+    const next = Math.abs(step) === 1 ? cells[at + step] : [...(e.target.parentElement[step < 0 ? 'previousElementSibling' : 'nextElementSibling']?.querySelectorAll('.jr-cell') || [])][Number(e.target.dataset.day.slice(8)) - 1];
+    if (next && !next.disabled) next.focus();
+  });
+  let journalClosing = false;
+  window.addEventListener('beforeunload', (e) => {
+    if (!window.vaultAPI?.windowControls || journalClosing || (!journalDraft && !journalSaving)) return;
+    e.preventDefault(); // one short wait for the last words, never more
+    journalClosing = true;
+    Promise.race([flushJournal(), sleep(2500)]).finally(() => window.vaultAPI.windowControls.close());
   });
   const jSearchInput = $('journalSearchInput');
   const jSearchRow = $('journalSearchRow');
@@ -3970,18 +4048,9 @@ function wire() {
   });
   $('journalSearchClear').addEventListener('click', () => clearJournalSearch(false));
   $('journalExportBtn').addEventListener('click', handleJournalExport);
-  $('journalYearPrev').addEventListener('click', () => {
-    state.journalYear = (state.journalYear || yearOf(new Date())) - 1;
-    journalEditKey = null;
-    renderJournal();
-  });
-  $('journalYearNext').addEventListener('click', () => {
-    state.journalYear = (state.journalYear || yearOf(new Date())) + 1;
-    journalEditKey = null;
-    renderJournal();
-  });
-  const yearBtn = $('journalYearBtn');
-  if (yearBtn) yearBtn.addEventListener('click', () => toggleYearProgress());
+  $('journalYearPrev').addEventListener('click', () => changeJournalYear(-1));
+  $('journalYearNext').addEventListener('click', () => changeJournalYear(1));
+  $('lifeOpenBtn').addEventListener('click', () => toggleYearProgress());
   const yearClose = $('yearProgressClose');
   if (yearClose) yearClose.addEventListener('click', () => toggleYearProgress(false));
   const lifeViz = $('lifeVisualizeBtn');
@@ -4240,44 +4309,17 @@ function wire() {
         ensureGalleryController();
         populateGallery();
       }
-      const GALLERY_LABELS = { phantom: 'phantom', 'phantom-v2': 'phantom v4', drift: 'drift' };
-      toast('gallery style: ' + (GALLERY_LABELS[p.dataset.gallery] || p.dataset.gallery));
+      toast('gallery style: ' + p.dataset.gallery);
     });
   });
-
-  // phantom wall grid x:y + scale — apply live to an open gallery, persist debounced
-  let pgSaveTimer = 0;
-  function applyPgGridChange() {
-    const c = parseInt(document.getElementById('pgColsInput').value, 10);
-    const r = parseInt(document.getElementById('pgRowsInput').value, 10);
-    const s = parseFloat(document.getElementById('pgScaleInput').value) / 100;
-    if (!state.manifest) state.manifest = { prefs: {} };
+  // photo size on the phantom wall — saved with the vault, debounced
+  const saveScale = debounce(() => { saveVault().catch(() => {}); }, 300);
+  $('pgScaleInput').addEventListener('input', () => {
+    if (!state.manifest) return;
     if (!state.manifest.prefs) state.manifest.prefs = {};
-    state.manifest.prefs.pgCols = Number.isFinite(c) ? Math.max(1, Math.min(16, c)) : 5;
-    state.manifest.prefs.pgRows = Number.isFinite(r) ? Math.max(0, Math.min(30, r)) : 0;
-    state.manifest.prefs.pgScale = Number.isFinite(s) ? Math.max(0.5, Math.min(2.5, s)) : 1;
-    renderPgGridSettingsInputs(); // normalize what the user typed
-    clearTimeout(pgSaveTimer);
-    pgSaveTimer = setTimeout(() => { try { saveVault(); } catch (e) { /* preview has no vault */ } }, 300);
-    // live-apply to an open gallery wall
-    if (state.galleryMode && galleryStyleChoice() === 'phantom-v2') {
-      destroyGallery();
-      ensureGalleryController();
-      populateGallery();
-    }
-    const p = pgGridPrefs();
-    toast('phantom grid: ' + p.cols + ' × ' + (p.rows || 'auto') + ' · ' + Math.round(p.scale * 100) + '%');
-  }
-  const $g = (id) => document.getElementById(id);
-  ['input', 'change'].forEach((ev) => {
-    $g('pgColsInput').addEventListener(ev, applyPgGridChange);
-    $g('pgRowsInput').addEventListener(ev, applyPgGridChange);
-    $g('pgScaleInput').addEventListener(ev, applyPgGridChange);
-  });
-  const pgAdv = $('pgAdvancedToggle');
-  if (pgAdv) pgAdv.addEventListener('click', () => {
-    try { localStorage.setItem(LS_PGADV, pgAdvancedOpen() ? '0' : '1'); } catch {}
+    state.manifest.prefs.pgScale = Number($('pgScaleInput').value) / 100;
     renderGalleryPills();
+    saveScale();
   });
   const pathLineBtn = $('vaultPathLine');
   if (pathLineBtn) pathLineBtn.addEventListener('click', revealVaultFile);
@@ -4320,7 +4362,7 @@ function wire() {
       if (e.key === 'Enter') { e.preventDefault(); runPaletteItem(paletteItems[paletteIndex]); return; }
       if (e.key === 'Tab') { e.preventDefault(); const input = $('paletteInput'); if (input && input.focus) input.focus(); return; }
       if (command && pk === 'p') { e.preventDefault(); closePalette(true); return; }
-      if (command && pk === 'l') { e.preventDefault(); lock(); return; }
+      if (command && pk === 'l') { e.preventDefault(); runAction('lock'); return; }
       return;
     }
     if (isHelpOpen()) {
@@ -4339,7 +4381,7 @@ function wire() {
       }
       if (command && hk === 'l') {
         e.preventDefault();
-        lock();
+        runAction('lock');
       }
       return;
     }
@@ -4367,11 +4409,11 @@ function wire() {
       if (k === 'l') { e.preventDefault(); runAction('lock'); return; }
       if (k === 'n') {
         e.preventDefault();
-        if (state.secretsTab) { const el = $('secretsLabel'); if (el) { clearSecretsForm(); el.focus(); } return; }
+        if (state.secretsTab) { $('secretsNewBtn').click(); return; }
         focusJournalEntry(); return;
       }
       if (k === 's') {
-        if (state.secretsTab) { e.preventDefault(); saveSecret(); return; }
+        if (state.secretsTab) { e.preventDefault(); if (secretEditing) saveSecret(); return; }
         if (state.journalTab) {
           e.preventDefault();
           saveCurrentJournalEntry();
@@ -4396,10 +4438,10 @@ function wire() {
       }
       // Ctrl+PageUp/PageDown — journal year nav
       if (e.key === 'PageUp') {
-        if (state.journalTab) { e.preventDefault(); state.journalYear = (state.journalYear || yearOf(new Date())) - 1; journalEditKey = null; renderJournal(); return; }
+        if (state.journalTab) { e.preventDefault(); changeJournalYear(-1); return; }
       }
       if (e.key === 'PageDown') {
-        if (state.journalTab) { e.preventDefault(); state.journalYear = (state.journalYear || yearOf(new Date())) + 1; journalEditKey = null; renderJournal(); return; }
+        if (state.journalTab) { e.preventDefault(); changeJournalYear(1); return; }
       }
     }
 
@@ -4426,7 +4468,7 @@ function wire() {
         if (ae.id === 'journalSearchInput') { e.preventDefault(); clearJournalSearch(true); return; }
         if (ae.id === 'secretsSearchInput') { e.preventDefault(); clearSecretsSearch(true); return; }
         if (ae.id === 'journalEntry') { e.preventDefault(); ae.blur(); return; }
-        if (['secretsLabel','secretsUsername','secretsSecret','secretsUrl','secretsNotes'].includes(ae.id)) { e.preventDefault(); ae.blur(); return; }
+        if (['secretsLabel', 'secretsUsername', 'secretsSecret', 'secretsUrl', 'secretsOtp', 'secretsNotes'].includes(ae.id)) { e.preventDefault(); ae.blur(); return; }
         if (['lifeDobIntro','lifeDobInput','lifeExpectancyInput'].includes(ae.id)) { e.preventDefault(); ae.blur(); if (state.lifeOpen) toggleYearProgress(false); return; }
       }
       if (state.searchQuery) { e.preventDefault(); clearSearch(); renderGrid(); return; }
@@ -4459,7 +4501,7 @@ function wire() {
           saveCurrentJournalEntry();
           return;
         }
-        if (['secretsLabel','secretsUsername','secretsSecret','secretsUrl','secretsNotes'].includes(e.target.id)) {
+        if (['secretsLabel', 'secretsUsername', 'secretsSecret', 'secretsUrl', 'secretsOtp', 'secretsNotes'].includes(e.target.id)) {
           e.preventDefault(); saveSecret(); return;
         }
       }
@@ -4489,16 +4531,16 @@ function wire() {
     // journal year nav: Alt+ArrowLeft / Alt+ArrowRight
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === 'ArrowLeft') {
-        if (state.journalTab) { e.preventDefault(); state.journalYear = (state.journalYear || yearOf(new Date())) - 1; journalEditKey = null; renderJournal(); return; }
+        if (state.journalTab) { e.preventDefault(); changeJournalYear(-1); return; }
       }
       if (e.key === 'ArrowRight') {
-        if (state.journalTab) { e.preventDefault(); state.journalYear = (state.journalYear || yearOf(new Date())) + 1; journalEditKey = null; renderJournal(); return; }
+        if (state.journalTab) { e.preventDefault(); changeJournalYear(1); return; }
       }
     }
 
     // journal/secrets saves via Ctrl+Enter handled in typing branch; non-typing fallback
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      if (state.secretsTab) { e.preventDefault(); saveSecret(); return; }
+      if (state.secretsTab) { e.preventDefault(); if (secretEditing) saveSecret(); return; }
       if (state.journalTab) {
         e.preventDefault();
         saveCurrentJournalEntry();
