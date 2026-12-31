@@ -6,8 +6,9 @@ Offline zero-knowledge vault. Electron plus Tauri shells share `src/`. No networ
 
 - `npm start` in `pcvault/` — the app. Quit fully between CSS edits (tray quit; `Ctrl+R` keeps stale CSS).
 - `node --check <file>` after every JS edit. Blank window plus no login equals parse failure until proven otherwise.
-- `npm test` — must stay at **160 passing** (41 legacy: 18 crypto, 9 container, 14 journal; 119 `node:test` checks).
+- `npm test` — must stay at **174 passing** (41 legacy: 18 crypto, 9 container, 14 journal; 133 `node:test` checks).
 - GitHub Actions runs the same suite on Windows (`.github/workflows/test.yml`).
+- `npm run dist && npm run smoke` builds the real `.exe` and drives it with a disposable vault (`.github/workflows/smoke.yml` does the same). A new main-process file must be added to `build.files` in `package.json` or the `.exe` will not start.
 - Manual Electron checks: `node test/perf-large-vault.mjs 64 --smoke` (generated vault, real app), `node test/perf-large-vault.mjs 256` (perf) and `node test/bench-store.mjs 1700` (save speed, no Electron). None run in `npm test`.
 
 ## Hard rules

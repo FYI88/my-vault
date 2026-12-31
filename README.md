@@ -79,7 +79,7 @@ npm ci && npm start
 - Background preferences survive changes to the selected vault path.
 - Videos larger than 32 MiB skip automatic previews; each keeps a clickable placeholder and still opens for full playback.
 
-**Validation:** 160 automated tests pass (41 crypto/container/journal plus 119 `node:test` checks). Renderer/main-process tests use simulated DOM, crypto delays, and Electron APIs; they do not replace live desktop testing. Synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory; unlock with a 264 MiB record takes about 20 seconds and peaks around 1.35-1.48 GiB including integrity workers. These are single synthetic runs, not a real-vault guarantee.
+**Validation:** 174 automated tests pass (41 crypto/container/journal plus 133 `node:test` checks). Renderer/main-process tests use simulated DOM, crypto delays, and Electron APIs; they do not replace live desktop testing. Synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory; unlock with a 264 MiB record takes about 20 seconds and peaks around 1.35-1.48 GiB including integrity workers. These are single synthetic runs, not a real-vault guarantee.
 
 **Large-vault limits:** In Electron, everyday saves (unlock cursor, journal, secrets, imports, small deletions) change only the affected bytes of vaults over 1 MiB, protected by a temporary `<vault>-journal` file that undoes an interrupted save at the next open. Keep that file with the vault if you find one. Reordering files and deleting large ones still rewrite the whole file through a temporary copy, so keep free space for it. The legacy whole-file path used by older bridges and the Tauri shell still buffers the entire vault; Electron's whole-file reader is capped at 2 GiB, and Tauri's base64 bridge is more limited. The import guard is 20 GiB for indexed sessions and 1.9 GiB for whole-file bridges; vaults over 2 GiB cannot be opened by older whole-file versions. Full playback or export of one large record still decrypts that record in memory, and metadata safety caps can reject unusually large metadata.
 
@@ -205,7 +205,10 @@ npx tauri build
 ### 5. Test Suite Verification
 ```bash
 npm test
-# → 160 tests: 41 crypto/container/journal + 119 node checks
+# → 174 tests: 41 crypto/container/journal + 133 node checks
+
+# Build the real .exe and drive it with a disposable vault
+npm run dist && npm run smoke
 ```
 
 ---
@@ -217,6 +220,7 @@ pcvault/
 ├── main.js                  # Electron main process (secure app:// protocol, trusted IPC)
 ├── preload.js               # Electron contextBridge (window.vaultAPI)
 ├── vault-header.js          # Atomic streamed manifest replacement
+├── vault-safety.js          # Disk space, leftover saves, backup picking (read-only)
 ├── server.mjs               # Dev server with CSP & security headers
 ├── package.json             # Build targets & scripts
 ├── build/                   # App icons (SVG, PNG, ICO)

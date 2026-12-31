@@ -5,6 +5,23 @@ All notable changes to My Vault are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Check a backup** in Settings opens a backup with its own passphrase or
+  recovery words and reads every item in it, without changing it or your vault.
+- Large imports show the disk space they need first, and stop if it isn't there.
+- When some files can't be imported, a list shows what happened to each one and why.
+- Vault tells you when a save that never finished left a copy beside your vault.
+- A **check for updates** button that opens the download page in your browser.
+- An automatic test that builds the real `.exe` and drives it.
+
+### Fixed
+
+- If saving failed during an import, the unsaved files stayed in the list as if
+  they were in the vault. They are now taken out and reported.
+
 ## [0.3.1] - 2026-12-31
 
 ### Added
