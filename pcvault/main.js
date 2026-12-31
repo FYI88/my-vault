@@ -36,6 +36,15 @@ function mimeFor(p) {
 
 let win = null;
 
+// Saves edit the vault in place, so two running copies must never share it.
+const isPrimary = app.requestSingleInstanceLock();
+if (!isPrimary) app.quit();
+app.on('second-instance', () => {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+
 // App icon (dev only — the packaged EXE embeds build/icon.ico via win.icon, so
 // build/ is not shipped; guard keeps a missing file from breaking dev runs).
 const APP_ICON = path.join(__dirname, 'build', 'icon.ico');
@@ -100,6 +109,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if (!isPrimary) return;
   loadVaultPath(); // restore the vault path the user picked in a previous run
   loadBgPath();    // restore the custom lock-screen background copy
 
@@ -368,7 +378,11 @@ ipcMain.handle('vault:writeFileAtomic', async (_e, filePath, bytes) => {
 // Copy file (backup). Returns true or throws.
 ipcMain.handle('vault:copyFile', async (_e, src, dst) => {
   if (!samePath(src, vaultPath) || dst !== lastCopyDst) throw new Error('forbidden path');
-  await fsp.copyFile(src, dst);
+  await vaultStore.exclusive(async () => {
+    await fsp.copyFile(src, dst);
+    // A leftover journal at the destination belonged to the file just replaced.
+    await fsp.rm(`${dst}-journal`, { force: true });
+  });
   return true;
 });
 
