@@ -5,6 +5,43 @@ All notable changes to My Vault are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-31
+
+### Added
+
+- Phantom v5, an endless curved photo wall, replaces the older Phantom galleries.
+- Moving 3D ASCII scenes: Summit, Tide, Galaxy, Orbit and Metropolis.
+- Dark theme, including the lock screen, and a star field behind the open vault.
+- Journal: autosave, a map of the year, and search and #tags across every year.
+- Secrets: offline 2FA codes, and warnings for weak and reused passwords.
+- Audio playback inside the vault.
+- A command palette, a secret generator and file browser controls.
+- A [backup guide](docs/BACKUP.md).
+
+### Changed
+
+- Everyday saves to vaults over 1 MiB change only the affected bytes. A temporary
+  `<vault>-journal` file undoes an interrupted save the next time you open the vault.
+- The import limit is now 20 GiB in Electron. Older versions that read the whole
+  file cannot open vaults over 2 GiB.
+- The photo, video, PDF and text viewers are rebuilt so controls no longer cover
+  the file. PDFs scroll through all pages.
+- Building from source needs Node 24.
+
+### Fixed
+
+- Closing the app during a save could lose that save.
+- An armed Delete button stayed armed after moving to another file.
+- Damaged secret records are shown instead of hidden.
+
+### Security
+
+- Updated `tar`, used by the build tools, to clear a known vulnerability.
+
+### Known issues
+
+- Editing a secret in an older version of the app removes its 2FA key.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
@@ -49,5 +86,6 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Media viewer, masonry grid, search, auto-lock, and EXIF stripping.
 - Android companion pre-release.
 
+[0.3.0]: https://github.com/FYI88/my-vault/compare/v0.2.1...v0.3.0
 [0.2.0]: https://github.com/FYI88/my-vault/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/FYI88/my-vault/releases/tag/android-0.1.0

@@ -1,7 +1,7 @@
 {
   "name": "vault",
   "productName": "Vault",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Offline zero-knowledge encrypted vault for photos, videos, documents, journals, and secrets.",
   "main": "main.js",
   "author": "FYI88",

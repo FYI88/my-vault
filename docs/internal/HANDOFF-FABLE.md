@@ -424,3 +424,9 @@ Append-friendly container v2, so saves stop rewriting the whole file (format cha
 - Landing: `story.js` is a pinned scroll section. Items break into cipher characters, pack into one file, and return as an open vault. Reduced motion or Pause shows three stills. The photo wall moved below the sample vault.
 - Measured in headless Chrome with software rendering: 53-60 fps while scrolling the story.
 - The sample vault now fills the screen, with its tabs in the window bar. It grows into place on scroll where `animation-timeline` is supported; elsewhere it is simply full size.
+
+## 40. Release 0.3.0 (2026-12-31, duo/update/release-0.3.0)
+
+- Version is 0.3.0 in the app, Tauri and Cargo files. The landing download now points to v0.3.0, so publish that release before hosting the page.
+- Run `npm ci` before `npm run dist`: a stale `node_modules` silently packaged Electron 45.7.0 instead of 45.8.2.
+- The portable exe was opened twice on a synthetic vault: unlock, photo, import and journal, with a forced kill between runs. Not checked: real vaults, Tauri.
