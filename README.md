@@ -47,7 +47,20 @@ DEK ──→ wraps each file's unique 256-bit item key
               └── PDF: stored byte-for-byte
 ```
 
-## Quick Start
+## Download for Windows
+
+No installer and no Node.js needed. Use the portable app:
+
+1. Open the [latest release](https://github.com/FYI88/my-vault/releases/latest).
+2. Download `vault-portable.exe`. Optionally download `vault-portable.exe.sha256` to check the file.
+3. Run `vault-portable.exe`.
+
+Before you rely on the vault, read [how to back it up](docs/BACKUP.md).
+
+## Build from Source (developers)
+
+Only needed if you want to run or change the code. Requires Node.js 24.
+
 
 ```bash
 git clone https://github.com/FYI88/my-vault.git
@@ -66,7 +79,7 @@ npm ci && npm start
 - Background preferences survive changes to the selected vault path.
 - Videos larger than 32 MiB skip automatic previews; each keeps a clickable placeholder and still opens for full playback.
 
-**Validation:** 139 automated tests pass (41 crypto/container/journal plus 98 `node:test` checks). Renderer/main-process tests use simulated DOM, crypto delays, and Electron APIs; they do not replace live desktop testing. Synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory; unlock with a 264 MiB record takes about 20 seconds and peaks around 1.35-1.48 GiB including integrity workers. These are single synthetic runs, not a real-vault guarantee.
+**Validation:** 141 automated tests pass (41 crypto/container/journal plus 100 `node:test` checks). Renderer/main-process tests use simulated DOM, crypto delays, and Electron APIs; they do not replace live desktop testing. Synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory; unlock with a 264 MiB record takes about 20 seconds and peaks around 1.35-1.48 GiB including integrity workers. These are single synthetic runs, not a real-vault guarantee.
 
 **Large-vault limits:** In Electron, everyday saves (unlock cursor, journal, secrets, imports, small deletions) change only the affected bytes of vaults over 1 MiB, protected by a temporary `<vault>-journal` file that undoes an interrupted save at the next open. Keep that file with the vault if you find one. Reordering files and deleting large ones still rewrite the whole file through a temporary copy, so keep free space for it. The legacy whole-file path used by older bridges and the Tauri shell still buffers the entire vault; Electron's whole-file reader is capped at 2 GiB, and Tauri's base64 bridge is more limited. The import guard is 20 GiB for indexed sessions and 1.9 GiB for whole-file bridges; vaults over 2 GiB cannot be opened by older whole-file versions. Full playback or export of one large record still decrypts that record in memory, and metadata safety caps can reject unusually large metadata.
 
@@ -159,7 +172,7 @@ The vault includes two desktop backends sharing the renderer and crypto engine (
 ## Development & Build Guide
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) v18+
+- [Node.js](https://nodejs.org/) v24 (supported development version; CI runs Node 24)
 - (Optional for Tauri builds) [Rust toolchain](https://www.rust-lang.org/) & C++ Build Tools
 
 ### 1. Repository Setup
@@ -192,7 +205,7 @@ npx tauri build
 ### 5. Test Suite Verification
 ```bash
 npm test
-# → 139 tests: 41 crypto/container/journal + 98 node checks
+# → 141 tests: 41 crypto/container/journal + 100 node checks
 ```
 
 ---

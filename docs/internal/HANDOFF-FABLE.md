@@ -380,3 +380,10 @@ Append-friendly container v2, so saves stop rewriting the whole file (format cha
 - Indexed sessions import up to 20 GiB (was 1.9). Dialog imports read one file at a time and save every 256 MiB.
 - Measured on synthetic 1700 MiB vaults: small saves 12-15 s before, 13-20 ms after. Electron unlock at 1024 MiB: 6.8 s before, 2.1 s after (single runs). `64 --smoke` and `32 --tamper` pass. 139 tests pass, including a simulated crash at every disk operation.
 - Not verified: Tauri (no Rust toolchain here; it still rewrites the whole file and does not know about the journal), real vaults, real power loss, and vaults above 5 GiB.
+
+## 34. ASCII films and save-on-close (2026-12-31, optimising)
+
+- The ASCII scenes are now GLSL films (`ascii-scenes.mjs`) drawn by one shared offscreen WebGL2 renderer (`ascii-gpu.mjs`): scene at 2x3 samples per cell, best-fitting glyph out of 95, then ink. `ascii.mjs` keeps the mounting API and frame loop. Saved scene ids still work; Tide and Metropolis are new, and `constellation` is labelled Galaxy.
+- Runs at 30 fps. Reduced motion paints one still and stops. Shaders compile in the background. Slow graphics hardware gets larger characters. Without WebGL2 the background stays plain.
+- Electron finishes a running save before its window closes. Tests now kill a real process mid-save (issue #28).
+- Checked in Electron on one machine, both themes. Not checked: Tauri, other GPUs, and the landing demo bundles, which were not rebuilt.
