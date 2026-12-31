@@ -1,6 +1,6 @@
 [package]
 name = "my-vault"
-version = "0.3.1"
+version = "0.3.2"
 description = "Offline encrypted photo vault for personal use — one encrypted file, nothing ever leaves the PC."
 authors = ["you"]
 edition = "2021"
