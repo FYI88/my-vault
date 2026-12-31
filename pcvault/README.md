@@ -26,7 +26,7 @@ One encrypted file holds everything — photos, videos, documents, PDFs, encrypt
 
 V2 opens vaults by index instead of loading the whole file into the renderer, streams saves in order, cancels stale viewer/decryption/thumbnail work on lock, keeps file-only viewer navigation, makes imported filenames immediately searchable, releases viewer media on close, and shares a two-job thumbnail budget. Electron also clears copied secrets on expiry/lock/normal quit, persists background settings, verifies sampled records in a short-lived worker, and skips automatic video previews above 32 MiB.
 
-Run `npm test` for **152 automated tests**, then `npm start` to try the desktop app. Fully quit an older instance before restarting. Real-vault unlock is still unverified; synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory.
+Run `npm test` for **158 automated tests**, then `npm start` to try the desktop app. Fully quit an older instance before restarting. Real-vault unlock is still unverified; synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory.
 
 In Electron, everyday saves (unlock cursor, journal, secrets, imports, small deletions) change only the affected bytes of vaults over 1 MiB, protected by a temporary `<vault>-journal` file that undoes an interrupted save at the next open. Keep that file with the vault if you find one. Reordering files and deleting large ones still rewrite the whole file through a temporary copy, so keep free space for it. Older bridges and Tauri still buffer the whole vault; Electron's whole-file reader caps at 2 GiB, and Tauri's base64 bridge is more limited. The import guard is 20 GiB for indexed sessions and 1.9 GiB for whole-file bridges; vaults over 2 GiB cannot be opened by older whole-file versions. Full playback or export of one large record still decrypts it in memory. Indexed-store, integrity-worker, and clipboard handlers are Electron-only; Tauri keeps the full-save fallback.
 
@@ -119,7 +119,7 @@ npx tauri build
 ### 5. Test Suite Verification
 ```bash
 npm test
-# → 152 tests: 41 crypto/container/journal + 111 node checks
+# → 158 tests: 41 crypto/container/journal + 117 node checks
 ```
 
 ---
@@ -144,6 +144,8 @@ pcvault/
 │   ├── container.mjs        # .cvault container format encoder/decoder
 │   ├── journal.mjs          # Encrypted daily journal & streak manager
 │   ├── otp.mjs              # Offline 2FA codes (RFC 6238)
+│   ├── viewer.mjs           # Photo, player and PDF views
+│   ├── sky.mjs              # Star field behind the vault and the website
 │   ├── phantom-gallery.mjs  # Phantom v5, the endless photo dome (WebGL2)
 │   ├── drift-wall.mjs       # Drifting gallery wall variant
 │   ├── particles.mjs        # Interactive constellation particle engine

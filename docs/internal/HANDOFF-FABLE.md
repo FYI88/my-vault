@@ -403,3 +403,24 @@ Append-friendly container v2, so saves stop rewriting the whole file (format cha
 - Landing: the same Phantom engine in greyscale above the sample vault, and a fuller sample.
 - One review run ended without its last gallery screenshot and without an error. Later runs did not repeat it; cause unknown.
 - Not checked: Tauri, other GPUs, real vaults.
+
+## 37. Item viewer (2026-12-31, duo/fix/viewer-overlaps)
+
+- The viewer is now rows: file bar, stage, toolbar. Controls no longer cover the file. Only a fullscreen photo or video lets the bars float and fade.
+- `viewer.mjs` holds the photo view (zoom to pointer, bounded drag, rotate), the player (video and audio) and the PDF view (continuous scroll; only pages near the view are drawn). The renderer keeps decryption and cleanup (`clearStage`).
+- An armed Delete is disarmed when the file changes; before, it carried over to the next file.
+- The screens behind an open viewer are inert. Tab, search and settings shortcuts close it first.
+- Checked in Electron at 1280x860 mono and 620x760 cream with reduced motion. Not checked: Tauri, very large videos, real vaults.
+
+## 38. Dark theme (2026-12-31, duo/fix/viewer-overlaps)
+
+- App: Settings has a third theme, dark. It is mono with `html.dark` on top; its rules are the last block in `styles.css`. ASCII scenes use light ink inside any `.dark` element.
+- Landing: a light/dark switch in the menu. It follows the system until used, is remembered, and is passed to the sample vault. Page text is no longer selectable; the encryption box still is. The scrollbar is the system's own, slim and in theme colours.
+- Not checked: Tauri, browsers other than Chrome.
+
+## 39. Stars and the scroll story (2026-12-31, duo/fix/viewer-overlaps)
+
+- `sky.mjs` draws a sparse 2D star field behind the unlocked vault (at 60% strength) and the landing page. 24 fps, at most 420 stars, one still frame under reduced motion, and it rests while a file or the gallery covers it.
+- Landing: `story.js` is a pinned scroll section. Items break into cipher characters, pack into one file, and return as an open vault. Reduced motion or Pause shows three stills. The photo wall moved below the sample vault.
+- Measured in headless Chrome with software rendering: 53-60 fps while scrolling the story.
+- The sample vault now fills the screen, with its tabs in the window bar. It grows into place on scroll where `animation-timeline` is supported; elsewhere it is simply full size.
