@@ -1,0 +1,44 @@
+name: smoke
+
+# Builds the real portable .exe and drives it. Slower than `test`, so it only
+# runs when something that ends up in the .exe changes.
+on:
+  push:
+    branches: [master]
+    paths: ['pcvault/**', '.github/workflows/smoke.yml']
+  pull_request:
+    branches: [master]
+    paths: ['pcvault/**', '.github/workflows/smoke.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: pcvault
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: pcvault/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the portable exe
+        run: npm run dist -- --publish never
+
+      - name: Run it
+        run: npm run smoke
