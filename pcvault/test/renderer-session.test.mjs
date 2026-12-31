@@ -6,6 +6,7 @@ import { createSaveWriter } from '../src/save-writer.mjs';
 import { createThumbnailQueue } from '../src/thumbnail-queue.mjs';
 import { readRecordBytes, checkIndexedIntegrity } from '../src/record-access.mjs';
 import { verifyRecordInWorker } from '../src/integrity-client.mjs';
+import * as journalModel from '../src/journal.mjs';
 import {
   MAX_VAULT_BYTES, WARN_VAULT_BYTES, INDEXED_MAX_VAULT_BYTES, INDEXED_WARN_VAULT_BYTES,
   vaultByteLength, recordByteLength, importFits,
@@ -33,13 +34,13 @@ function harness(overrides = {}) {
       classList: { contains: () => false, add() {}, remove() {}, toggle() {} },
       attributes: {},
       setAttribute(name, value) { this.attributes[name] = value; },
-      removeAttribute() {}, pause() {}, load() {}, select() {}, querySelectorAll: () => [],
+      replaceChildren() {}, append() {}, focus() {}, removeAttribute() {}, pause() {}, load() {}, select() {}, querySelectorAll: () => [],
     });
     return elements.get(id);
   };
   const context = vm.createContext({
-    document: { getElementById: element, fullscreenElement: null },
-    window: {}, clearTimeout() {}, setTimeout() {}, URL,
+    document: { getElementById: element, fullscreenElement: null, querySelectorAll: () => [] },
+    window: {}, clearTimeout() {}, setTimeout() {}, clearInterval() {}, setInterval() {}, URL,
     console, TextDecoder, TextEncoder, Uint8Array, Blob,
     requestAnimationFrame: (fn) => queueMicrotask(fn),
     createSaveWriter,
@@ -61,7 +62,10 @@ function harness(overrides = {}) {
       getLifeData, ensureNames, thumbUrl, closeItemOverlay, viewerNav,
       handleFiles, filteredItems, handleDelete, handleExport, enterWithDek,
       handleUnlock, handleSeedRecovery, tryLoad, saveVault, recordBytes,
-      verifyRecordsFromDisk, canAutoThumbnail };
+      verifyRecordsFromDisk, canAutoThumbnail,
+      noteJournalEdit, flushJournal, lockSafely, saveJournalEntry,
+      openDay: (key) => { journalEditKey = key; }, hasDraft: () => !!journalDraft,
+      stubSaving: (encrypt, save) => { encryptFile = encrypt; saveVault = save; } };
   `, context);
   context.ui.state.unlocked = true;
   context.ui.state.dek = {};
@@ -509,4 +513,68 @@ test('a large selection is read one file at a time and saved along the way', asy
   await h.handleFiles([source('a'), broken, source('b'), source('c')], ['a', 'x', 'b', 'c']);
   assert.deepEqual(events, ['read a', 'encrypt a', 'read b', 'encrypt b', 'save', 'read c', 'encrypt c', 'save']);
   assert.deepEqual(Array.from(h.state.pendingOriginals, (f) => [f.id, f.path]), [['a', 'a'], ['b', 'b'], ['c', 'c']]);
+});
+
+function journalHarness(overrides = {}) {
+  const h = harness({ ...journalModel, ...overrides });
+  const written = [];
+  h.context.ui.stubSaving(async (kind, mime, name, bytes) => {
+    written.push(JSON.parse(new TextDecoder().decode(bytes)));
+    return { id: 'j' + written.length, kind };
+  }, overrides.save || (async () => {}));
+  const type = (key, text) => { h.openDay(key); h.element('journalEntry').value = text; h.noteJournalEdit(); };
+  return { ...h, written, type };
+}
+
+test('locking first saves the words typed a moment ago, then wipes them', async () => {
+  const h = journalHarness();
+  h.type('2026-03-04', 'last words');
+  await h.lockSafely();
+  assert.equal(h.written.at(-1).days['2026-03-04'].text, 'last words');
+  assert.equal(h.state.unlocked, false);
+  assert.equal(h.hasDraft(), false);
+  assert.equal(h.element('journalEntry').value, '');
+  assert.equal(h.state.journalCache.size, 0);
+});
+
+test('a journal year that cannot be read is never overwritten', async () => {
+  const h = journalHarness({ decBytes: async () => { throw new Error('damaged'); } });
+  const original = { id: 'old', kind: 'journal', year: 2026 };
+  h.state.items = [original];
+  h.type('2026-03-04', 'new words');
+  assert.equal(await h.flushJournal(), false);
+  assert.equal(h.written.length, 0);
+  assert.equal(h.state.items[0], original);
+  assert.equal(h.hasDraft(), true);
+});
+
+test('a failed journal save keeps the words for the next attempt', async () => {
+  let fail = true;
+  const h = journalHarness({ save: async () => { if (fail) throw new Error('disk full'); } });
+  h.type('2026-03-04', 'keep me');
+  assert.equal(await h.flushJournal(), false);
+  assert.equal(h.hasDraft(), true);
+  fail = false;
+  assert.equal(await h.flushJournal(), true);
+  assert.equal(h.written.at(-1).days['2026-03-04'].text, 'keep me');
+});
+
+test('quick saves to two days of one year keep both', async () => {
+  const h = journalHarness();
+  await Promise.all([
+    h.saveJournalEntry(2026, '2026-03-04', 'one', ''),
+    h.saveJournalEntry(2026, '2026-03-05', 'two', 'sunny'),
+  ]);
+  assert.deepEqual(Object.keys(h.written.at(-1).days).sort(), ['2026-03-04', '2026-03-05']);
+  assert.equal(h.state.items.filter((r) => r.kind === 'journal').length, 1);
+});
+
+test('locking clears shown secrets and their 2FA setup key', () => {
+  const h = harness();
+  for (const id of ['secretsSecret', 'secretsOtp', 'secretsNotes']) h.element(id).value = 'PRIVATE';
+  h.element('secretsDetail').textContent = h.element('journalTaskList').textContent = 'PRIVATE';
+  h.lock();
+  for (const id of ['secretsSecret', 'secretsOtp', 'secretsNotes']) assert.equal(h.element(id).value, '', id);
+  assert.equal(h.element('secretsDetail').textContent, '');
+  assert.equal(h.element('journalTaskList').textContent, '');
 });
