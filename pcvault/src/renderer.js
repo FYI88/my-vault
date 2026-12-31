@@ -12,7 +12,10 @@ import { createSaveWriter } from './save-writer.mjs';
 import { createThumbnailQueue } from './thumbnail-queue.mjs';
 import { readRecordBytes, checkIndexedIntegrity } from './record-access.mjs';
 import { verifyRecordInWorker } from './integrity-client.mjs';
-import { MAX_VAULT_BYTES, WARN_VAULT_BYTES, vaultByteLength, importFits } from './vault-limits.mjs';
+import {
+  MAX_VAULT_BYTES, WARN_VAULT_BYTES, INDEXED_MAX_VAULT_BYTES, INDEXED_WARN_VAULT_BYTES,
+  vaultByteLength, recordByteLength, importFits,
+} from './vault-limits.mjs';
 import { initWormhole } from './wormhole.mjs';
 import { ASCII_SCENES, configureAsciiMotion, initAscii, observePrint, refreshPrints } from './ascii.mjs';
 import { initParticles } from './particles.mjs';
@@ -579,7 +582,7 @@ async function tryLoad(path, silent) {
     state.manifest = parsed.manifest;
     state.items = parsed.items;
     state.storeToken = parsed.token || null;
-    if (byteLength >= WARN_VAULT_BYTES) toast('vault nearly full. keep a backup; large imports may be refused.');
+    if (byteLength >= (state.storeToken ? INDEXED_WARN_VAULT_BYTES : WARN_VAULT_BYTES)) toast('vault nearly full. keep a backup; large imports may be refused.');
     refreshPathLines();
     setHidden('tamperWarn', true);
     $('unlockPass').value = '';
@@ -1077,6 +1080,9 @@ async function encryptFile(kind, mime, name, bytes) {
 // crash mid-batch — which would also lose the files imported before it. Skip it with
 // a clear message instead of a silent spike.
 const MAX_IMPORT_BYTES = 2 * 1024 ** 3; // ~2 GB per file
+// Save after this much new ciphertext, so a huge selection never sits in memory.
+const IMPORT_FLUSH_BYTES = 256 * 1024 ** 2;
+function vaultCapacity() { return state.storeToken ? INDEXED_MAX_VAULT_BYTES : MAX_VAULT_BYTES; }
 
 // Add-files dialog flow: main returns real disk paths (the sandboxed renderer
 // gets no File.path), bytes come back over the bridge, then the normal import
@@ -1102,12 +1108,11 @@ async function addFilesViaDialog() {
         continue; // cannot safely preflight an older bridge
       }
       const size = await window.vaultAPI.importFileSize(p);
-      if (!importFits(projected, size, name)) { refused++; continue; }
-      const bytes = new Uint8Array(await window.vaultAPI.readFile(p));
-      if (!importFits(projected, bytes.length, name)) { refused++; continue; }
-      files.push(new File([bytes], name, { type: mimeFromName(name) }));
+      if (!importFits(projected, size, name, vaultCapacity())) { refused++; continue; }
+      // Read each file only when its turn comes; handleFiles re-checks the real size.
+      files.push(async () => new File([await window.vaultAPI.readFile(p)], name, { type: mimeFromName(name) }));
       srcPaths.push(p);
-      projected += bytes.length + new TextEncoder().encode(name).length * 4 + 4096;
+      projected += size + new TextEncoder().encode(name).length * 4 + 4096;
     } catch {
       unreadable++;
     }
@@ -1130,17 +1135,23 @@ async function handleFiles(files, srcPaths) {
   let skippedBig = 0; // over the size guard
   let skippedCapacity = 0;
   let currentBytes = vaultByteLength(state.manifest, state.items);
+  let unsavedBytes = 0;
   const imported = []; // { id, path, name } — source paths for the originals offer (dialog flow only)
   let idx = 0;
-  for (const file of files) {
+  for (const entry of files) {
     if (!sessionActive(session)) return;
+    let file = entry;
+    if (typeof entry === 'function') {
+      try { file = await entry(); } catch { idx++; skipped++; continue; }
+      if (!sessionActive(session)) return;
+    }
     const srcPath = (srcPaths && srcPaths[idx]) || file.path;
     idx++;
     if (file.size > MAX_IMPORT_BYTES) {
       skippedBig++;
       continue;
     }
-    if (!importFits(currentBytes, file.size, file.name)) { skippedCapacity++; continue; }
+    if (!importFits(currentBytes, file.size, file.name, vaultCapacity())) { skippedCapacity++; continue; }
     try {
       const mime = file.type || mimeFromName(file.name);
       if (mime.startsWith('image/')) {
@@ -1149,8 +1160,8 @@ async function handleFiles(files, srcPaths) {
         const bytes = new Uint8Array(await stripped.arrayBuffer());
         const rec = await encryptFile('photo', 'image/jpeg', file.name, bytes);
         if (!sessionActive(session)) return;
-        const nextBytes = vaultByteLength(state.manifest, [...state.items, rec]);
-        if (nextBytes > MAX_VAULT_BYTES) { skippedCapacity++; continue; }
+        const nextBytes = currentBytes + recordByteLength(rec);
+        if (nextBytes > vaultCapacity()) { skippedCapacity++; continue; }
         currentBytes = nextBytes;
         state.items.push(rec); state.newIds.add(rec.id);
         state.nameCache.set(rec.id, file.name);
@@ -1161,8 +1172,8 @@ async function handleFiles(files, srcPaths) {
         const kind = mime.startsWith('video/') ? 'video' : 'doc';
         const rec = await encryptFile(kind, mime, file.name, bytes);
         if (!sessionActive(session)) return;
-        const nextBytes = vaultByteLength(state.manifest, [...state.items, rec]);
-        if (nextBytes > MAX_VAULT_BYTES) { skippedCapacity++; continue; }
+        const nextBytes = currentBytes + recordByteLength(rec);
+        if (nextBytes > vaultCapacity()) { skippedCapacity++; continue; }
         currentBytes = nextBytes;
         state.items.push(rec); state.newIds.add(rec.id);
         state.nameCache.set(rec.id, file.name);
@@ -1171,6 +1182,13 @@ async function handleFiles(files, srcPaths) {
       added++;
     } catch (err) {
       skipped++;
+      continue;
+    }
+    unsavedBytes += file.size;
+    if (unsavedBytes >= IMPORT_FLUSH_BYTES) {
+      await saveVault();
+      if (!sessionActive(session)) return;
+      unsavedBytes = 0;
     }
   }
   if (added) {
