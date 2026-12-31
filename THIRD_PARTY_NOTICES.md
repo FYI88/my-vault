@@ -33,20 +33,51 @@ builds has been removed and is not part of this repository.
 `pcvault/src/bip39-words.mjs` contains the English BIP-39 wordlist from the
 Bitcoin BIPs specification (<https://github.com/bitcoin/bips>).
 
-## Visual-effect references
+## Visual effects
 
-The animated backgrounds and galleries were written for this project after
-studying published demos. Attribution:
+These files are based on MIT-licensed work. The full license text is below.
 
-- `phantom-gallery.mjs` — inspired by Framer's
-  PhantomInfiniteGallery component.
-- `wormhole.mjs` — inspired by wodniack's "Wormhole" CodePen.
-- `drift-wall.mjs` — inspired by React Bits' DriftWall component.
+| File | Based on | Copyright |
+| ---- | -------- | --------- |
+| `pcvault/src/wormhole.mjs` | [Wormhole](https://codepen.io/wodniack/pen/XJbYWXx), a public CodePen pen ([MIT by CodePen's terms](https://blog.codepen.io/documentation/licensing/)) | Copyright (c) wodniack |
+| `pcvault/src/particles.mjs` | The effect and settings of [particles.js](https://github.com/VincentGarreau/particles.js) | Copyright (c) 2015 Vincent Garreau |
 
-These files are original vanilla-JavaScript implementations for the My Vault
-renderer, with no React, no CDN, and no remote assets. If you believe a file
-reproduces your work beyond inspiration, please open an issue so it can be
-reviewed.
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+The Phantom gallery (`phantom-gallery.mjs`) is this project's own WebGL2 code.
+The idea of an endless photo wall was inspired by Framer's
+PhantomInfiniteGallery component.
+
+Versions up to 0.3.0 also contained `drift-wall.mjs`, a port of the DriftWall
+component from [React Bits](https://reactbits.dev), Copyright (c) 2026 David Haz,
+under MIT with the Commons Clause. It was never covered by this project's MIT
+License. Version 0.3.1 removed it.
+
+If you believe a file reproduces your work, please open an issue so it can be
+credited or removed.
+
+## Landing page images
+
+The sample photos in `landing/` were generated with OpenAI tools. They do not
+show real places, events or people.
 
 ## Development dependencies
 

@@ -131,6 +131,12 @@ textarea:focus-visible { outline:1px solid var(--edge); outline-offset:1rem; bor
 #dump { font:400 clamp(.62rem,.92vw,.88rem)/1.95 'JetBrains Mono',monospace; font-variant-ligatures:none; overflow:hidden }
 #dump b { font-weight:400; color:#8c8c8c }
 
+/* ---- footer ---- */
+footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.6rem 3rem; padding:1.6rem var(--side); font-size:.76rem; color:var(--soft) }
+footer p { max-width:none }
+footer nav { position:static; padding:0; flex-wrap:wrap; gap:0 1.6rem; font-size:inherit }
+footer nav a { padding:0 }
+
 /* ---- facts ---- */
 .facts { display:grid; grid-template-columns:1fr 1fr; gap:4rem clamp(3rem,8vw,8rem) }
 .facts h2 { margin-bottom:2rem }

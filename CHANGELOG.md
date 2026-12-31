@@ -5,6 +5,23 @@ All notable changes to My Vault are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-31
+
+### Added
+
+- [Privacy](PRIVACY.md) and [disclaimer](DISCLAIMER.md) pages, a short notice in
+  Settings, and full license notices inside the app package.
+- A plain photo grid as the second gallery style.
+
+### Changed
+
+- The spellchecker is off, because it could download dictionaries.
+
+### Removed
+
+- The drift gallery, a port whose license does not allow redistribution here.
+  Vaults that used it open with the grid.
+
 ## [0.3.0] - 2026-12-31
 
 ### Added
@@ -86,6 +103,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Media viewer, masonry grid, search, auto-lock, and EXIF stripping.
 - Android companion pre-release.
 
+[0.3.1]: https://github.com/FYI88/my-vault/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/FYI88/my-vault/compare/v0.2.1...v0.3.0
 [0.2.0]: https://github.com/FYI88/my-vault/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/FYI88/my-vault/releases/tag/android-0.1.0

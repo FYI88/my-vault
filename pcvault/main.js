@@ -69,6 +69,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      spellcheck: false, // Chromium can fetch dictionaries online; this app never may
       preload: path.join(__dirname, 'preload.js'),
     },
   });
