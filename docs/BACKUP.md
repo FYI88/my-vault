@@ -15,9 +15,15 @@ Your vault is one encrypted file, ending in `.cvault`. If that file is lost, eve
 
 ## Test a backup
 
-1. Start the app and choose **Open a vault file**.
-2. Pick your backup copy and unlock it.
-3. Open your original vault the same way and check that it still unlocks.
+1. Open **Settings**, find **check a backup** and choose your copy.
+2. Enter the passphrase or 12 recovery words that belong to that copy.
+3. Wait for the result. Every item is read, so a large backup takes a while, and the check stops if the vault auto-locks.
+
+The check only reads. It does not change the backup or the vault you have open.
+
+## If Vault says a save never finished
+
+A file named `<vault>.tmp-…` is a copy from a save that was interrupted. It may hold items your vault is missing. Keep it until you have checked that everything is in your vault.
 
 ## Keep the journal file with the vault
 

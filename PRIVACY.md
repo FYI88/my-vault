@@ -4,6 +4,8 @@ Last updated: 31 December 2026. This covers the My Vault desktop app for Windows
 
 **The app collects nothing.** It has no accounts, analytics, ads, crash reports or update checks, and it does not send your files anywhere. The maintainer cannot see your vault, your passphrase or your recovery words.
 
+The **check for updates** button in Settings opens the download page on GitHub in your browser. The app itself stays offline.
+
 ## What the app keeps on your computer
 
 | What | Where | Encrypted? |
@@ -11,7 +13,7 @@ Last updated: 31 December 2026. This covers the My Vault desktop app for Windows
 | Files, file names, journal text and secrets | Your `.cvault` file | Yes |
 | Each item's type, size and date added, the year of each journal record, and gallery settings | Your `.cvault` file | **No** |
 | The location of your last vault | The app's settings folder | **No** |
-| Display and lock settings | The app's settings folder | **No** |
+| Display and lock settings, and the names of leftover save files you asked not to be told about again | The app's settings folder | **No** |
 | A photo or video you choose as a lock screen background | A copy in the app's settings folder | **No** |
 
 Someone who gets your vault file cannot read its contents without your passphrase or recovery words. They can see how many items it holds and the unencrypted details above.
