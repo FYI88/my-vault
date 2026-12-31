@@ -203,203 +203,145 @@
       </div>
     </div>
     <div id="journalPane" class="journal-pane hidden">
-      <div class="journal-toolbar">
-        <span class="journal-toolbar-gap"></span>
-        <button id="journalExportBtn" class="icon-btn" aria-label="export this year as markdown" title="export this year as markdown">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </button>
+      <aside class="jr-side" aria-label="Browse the journal">
         <div class="journal-search" id="journalSearchRow">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="journalSearchInput" class="journal-search-input" type="text" placeholder="search your journal" aria-label="Search your journal" autocomplete="off" spellcheck="false">
+          <input id="journalSearchInput" class="journal-search-input" type="text" placeholder="Search every year" aria-label="Search every year" autocomplete="off" spellcheck="false">
           <button id="journalSearchClear" class="vault-search-clear" aria-label="clear search" title="clear">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
           </button>
         </div>
-      </div>
-      <div class="journal-hero">
-        <div class="journal-hero-top">
-          <button id="journalYearPrev" class="icon-btn" aria-label="previous year" title="previous year">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-          </button>
-          <button id="journalYearBtn" class="journal-hero-year" aria-label="view year progress" title="view year progress"></button>
-          <button id="journalYearNext" class="icon-btn" aria-label="next year" title="next year">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-          </button>
-          <p class="journal-streak" id="journalStreak"></p>
+        <div class="jr-year">
+          <button id="journalYearPrev" class="icon-btn" aria-label="Previous year" title="Previous year (Alt+Left)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+          <h3 id="journalYearBtn"></h3>
+          <button id="journalYearNext" class="icon-btn" aria-label="Next year" title="Next year (Alt+Right)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          <p id="journalStreak"></p>
         </div>
-        <div class="meridian" id="journalMeridian">
-          <div class="rail" id="journalRail">
-            <div class="rail-fill"></div>
-            <div class="marker hidden" id="journalMarker">
-              <em id="journalMarkerLabel"></em>
-              <i></i><b></b>
-            </div>
-          </div>
+        <div class="jr-map" id="journalCalendar" role="group" aria-label="Days of the year"></div>
+        <div class="jr-tags" id="journalTags"></div>
+        <div class="jr-list-head"><h3 id="journalListTitle">Entries</h3><span id="journalEntryCount"></span></div>
+        <div class="jr-list" id="journalEntryList"></div>
+        <div class="jr-side-foot">
+          <button id="lifeOpenBtn" class="sv-btn" type="button" aria-expanded="false">Your time</button>
+          <button id="journalExportBtn" class="sv-btn" type="button" title="Save this year as a Markdown file">Export year</button>
         </div>
-      </div>
+      </aside>
 
-      <section id="journalYearProgress" class="journal-card hidden">
-        <div class="journal-section-head">
-          <h3 class="journal-section-title">year progress</h3>
-          <button id="yearProgressClose" class="icon-btn" aria-label="close" title="close (Esc)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+      <article class="jr-page" id="journalPage">
+        <header class="jr-page-head">
+          <div>
+            <p class="jr-meta" id="journalDayMeta"></p>
+            <h2 class="jr-title" id="journalDayLabel"></h2>
+          </div>
+          <div class="jr-nav">
+            <button id="journalPrev" class="icon-btn" aria-label="Previous day" title="Previous day"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <button id="journalToday" class="sv-btn" type="button">Today</button>
+            <button id="journalNext" class="icon-btn" aria-label="Next day" title="Next day"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </header>
+        <div class="jr-moods" id="journalMoodRow" role="group" aria-label="How the day felt">
+          <button type="button" class="jr-mood" data-mood="sunny">happy</button>
+          <button type="button" class="jr-mood" data-mood="quiet">calm</button>
+          <button type="button" class="jr-mood" data-mood="growing">hopeful</button>
+          <button type="button" class="jr-mood" data-mood="blooming">proud</button>
+          <button type="button" class="jr-mood" data-mood="loving">loved</button>
+          <button type="button" class="jr-mood" data-mood="rainy">low</button>
         </div>
-        <p class="vault-sub" id="yearProgressStats"></p>
+        <textarea id="journalEntry" class="jr-entry" placeholder="Write…" aria-label="Journal entry"></textarea>
+        <div class="jr-prompt" id="journalPromptRow">
+          <p id="journalPrompt"></p>
+          <button type="button" class="sv-btn" id="journalPromptNext">Another question</button>
+        </div>
+        <div class="jr-bar">
+          <button type="button" class="sv-btn" id="journalTodoBtn" title="Add a to-do line">Add to-do</button>
+          <span class="jr-hint">Use #tags to group days</span>
+          <span id="journalWords"></span>
+          <button type="button" class="jr-status" id="journalSaveBtn" aria-live="polite" title="Save now (Ctrl+S)">Saved</button>
+        </div>
+        <section class="jr-extra hidden" id="journalTasks"><h3>Still to do</h3><div id="journalTaskList"></div></section>
+        <section class="jr-extra hidden" id="journalOnThisDay"><h3>This day in other years</h3><div id="journalPastList"></div></section>
+        <section class="jr-extra hidden" id="journalAdded"><h3 id="journalAddedTitle"></h3><div class="jr-files" id="journalAddedList"></div></section>
+      </article>
+
+      <section id="journalYearProgress" class="jr-page hidden">
+        <header class="jr-page-head">
+          <div><p class="jr-meta" id="yearProgressStats"></p><h2 class="jr-title">Your time</h2></div>
+          <button id="yearProgressClose" class="sv-btn" type="button">Close</button>
+        </header>
         <div id="yearWeeksGrid" class="year-weeks-grid" aria-hidden="true"></div>
         <div id="lifeIntro">
-          <h4 class="life-title">life in weeks</h4>
-          <p class="vault-sub">a simple visualization to reflect on time passing</p>
-          <label class="life-label">enter a date of birth<input id="lifeDobIntro" type="date" class="vault-input" aria-label="Date of birth"></label>
-          <div class="secrets-actions">
-            <button id="lifeVisualizeBtn" class="add-btn">visualize your time</button>
-          </div>
-          <p class="vault-sub">encrypted in this vault file — never online, wiped on lock</p>
+          <p class="jr-meta">See your life as a grid of weeks. Your date of birth is encrypted in this vault like everything else.</p>
+          <label class="sv-input"><span>Date of birth</span><input id="lifeDobIntro" type="date" class="vault-input"></label>
+          <button id="lifeVisualizeBtn" class="add-btn">Show my weeks</button>
         </div>
         <div id="lifeMain" class="hidden">
+          <div class="life-stats">
+            <div class="life-stat"><b id="lsAge"></b><span>years old</span></div>
+            <div class="life-stat"><b id="lsLived"></b><span>weeks lived</span></div>
+            <div class="life-stat"><b id="lsLeft"></b><span>weeks ahead</span></div>
+            <div class="life-stat"><b id="lsBday"></b><span>days to your birthday</span></div>
+          </div>
+          <div id="lifeWeeksGrid" class="life-weeks-grid" aria-hidden="true"></div>
+          <p class="jr-meta"><span id="lsPct"></span> of <span id="lsTotal"></span> weeks, <span id="lsTotalLabel"></span></p>
           <div class="life-inputs">
-            <label class="life-label">date of birth<input id="lifeDobInput" type="date" class="vault-input" aria-label="Date of birth"></label>
-            <label class="life-label">life expectancy (years)<input id="lifeExpectancyInput" type="number" min="1" max="130" value="90" class="vault-input" aria-label="Life expectancy in years"></label>
+            <label class="sv-input"><span>Date of birth</span><input id="lifeDobInput" type="date" class="vault-input"></label>
+            <label class="sv-input"><span>Years to plan for</span><input id="lifeExpectancyInput" type="number" min="1" max="130" value="90" class="vault-input"></label>
+            <button id="lifeClearBtn" class="sv-btn" type="button">Remove my date of birth</button>
           </div>
-          <div class="secrets-actions">
-            <button id="lifeClearBtn" class="add-btn ghost">remove</button>
-          </div>
-          <div class="life-stats3">
-            <div class="life-stat"><span>weeks lived</span><b id="lsLived"></b></div>
-            <div class="life-stat"><span>weeks remaining</span><b id="lsLeft"></b></div>
-            <div class="life-stat"><span id="lsTotalLabel">total at 90 years</span><b id="lsTotal"></b></div>
-          </div>
-          <div class="life-stats4">
-            <div class="life-stat"><span>age</span><b id="lsAge"></b></div>
-            <div class="life-stat"><span>life elapsed</span><b id="lsPct"></b></div>
-            <div class="life-stat"><span>days until birthday</span><b id="lsBday"></b></div>
-            <div class="life-stat"><span>weekends left</span><b id="lsEnds"></b></div>
-          </div>
-          <div id="lifeDecades" class="life-decades"></div>
-          <p class="vault-sub">your life in weeks</p>
-          <div id="lifeWeeksGrid" class="life-weeks-grid"></div>
         </div>
       </section>
-
-      <section class="journal-card journal-composer">
-        <p class="journal-day" id="journalDayLabel"></p>
-        <div class="journal-prompt" id="journalPromptRow">
-          <span class="journal-prompt-label">today's line</span>
-          <p class="journal-prompt-text" id="journalPrompt"></p>
-          <button type="button" class="icon-btn journal-prompt-next" id="journalPromptNext" aria-label="Another writing prompt" title="another prompt">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-6.7-3"/><path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 6.7 3"/><path d="M3 4v5h5"/><path d="M21 20v-5h-5"/></svg>
-          </button>
-        </div>
-        <div class="journal-mood-row" id="journalMoodRow">
-          <button class="journal-mood" data-mood="growing" title="growing" aria-label="growing"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/></svg></button>
-          <button class="journal-mood" data-mood="blooming" title="blooming" aria-label="blooming"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5z"/></svg></button>
-          <button class="journal-mood" data-mood="sunny" title="sunny" aria-label="sunny"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
-          <button class="journal-mood" data-mood="rainy" title="rainy" aria-label="rainy"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><line x1="16" y1="14" x2="16" y2="20"/><line x1="12" y1="15" x2="12" y2="21"/><line x1="8" y1="14" x2="8" y2="20"/></svg></button>
-          <button class="journal-mood" data-mood="quiet" title="quiet" aria-label="quiet"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></button>
-          <button class="journal-mood" data-mood="loving" title="loving" aria-label="loving"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
-        </div>
-        <textarea id="journalEntry" class="journal-entry" rows="4" placeholder="what happened today?" aria-label="Journal entry"></textarea>
-        <div class="journal-save-row">
-          <button id="journalSaveBtn" class="add-btn">save entry</button>
-        </div>
-      </section>
-
-      <section class="journal-card">
-        <div class="journal-section-head">
-          <h3 class="journal-section-title">the year</h3>
-        </div>
-        <div class="calendar-grid" id="journalCalendar"></div>
-      </section>
-
-      <section class="journal-card">
-        <div class="journal-section-head">
-          <h3 class="journal-section-title">entries</h3>
-          <span class="journal-count" id="journalEntryCount"></span>
-        </div>
-        <div class="journal-entries" id="journalEntryList"></div>
-      </section>
-
-      <p class="vault-ok journal-onthisday hidden" id="journalOnThisDayText"></p>
     </div>
     <div id="secretsPane" class="secrets-pane hidden">
-      <div class="secrets-toolbar">
-        <div class="vault-search" id="secretsSearchRow">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="secretsSearchInput" class="vault-search-input" type="text" placeholder="search secrets" aria-label="Search secrets" autocomplete="off" spellcheck="false">
-          <button id="secretsSearchClear" class="vault-search-clear" aria-label="clear search" title="clear">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
-          </button>
-        </div>
-        <span class="vault-fileline" id="secretsCount"></span>
-      </div>
-      <div class="v-tabs secrets-seg" id="secretsFilterTabs" role="tablist" aria-label="filter secrets">
-        <span class="v-tabs-ind" id="secretsFilterInd" aria-hidden="true"></span>
-        <button class="v-tab" role="tab" data-cat="all" aria-selected="true">all</button>
-        <button class="v-tab" role="tab" data-cat="login" aria-selected="false">login</button>
-        <button class="v-tab" role="tab" data-cat="api" aria-selected="false">api</button>
-        <button class="v-tab" role="tab" data-cat="ssh" aria-selected="false">ssh</button>
-        <button class="v-tab" role="tab" data-cat="phone" aria-selected="false">phone</button>
-        <button class="v-tab" role="tab" data-cat="card" aria-selected="false">card</button>
-        <button class="v-tab" role="tab" data-cat="note" aria-selected="false">note</button>
-      </div>
-      <section class="journal-card secrets-composer">
-        <p class="vault-sub secrets-intro">add a secret — encrypted like everything else, wiped on lock</p>
-        <div class="vault-pills" id="secretsCategoryPills">
-          <button class="vault-pill on" data-cat="login" aria-pressed="true">login</button>
-          <button class="vault-pill" data-cat="api" aria-pressed="false">api</button>
-          <button class="vault-pill" data-cat="ssh" aria-pressed="false">ssh</button>
-          <button class="vault-pill" data-cat="phone" aria-pressed="false">phone</button>
-          <button class="vault-pill" data-cat="card" aria-pressed="false">card</button>
-          <button class="vault-pill" data-cat="note" aria-pressed="false">note</button>
-        </div>
-        <div class="journal-search secret-field">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.83z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-          <input id="secretsLabel" class="journal-search-input" type="text" placeholder="label" title="e.g. GitHub, Wi-Fi, Bank" aria-label="Secret label" autocomplete="off" spellcheck="false">
-        </div>
-        <div class="journal-search secret-field">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          <input id="secretsUsername" class="journal-search-input" type="text" placeholder="username" title="username, phone, or identifier" aria-label="Username or identifier" autocomplete="off" spellcheck="false">
-        </div>
-        <div class="journal-search secret-field">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-          <input id="secretsSecret" class="journal-search-input" type="password" placeholder="secret" title="password, token, key, or number" aria-label="Secret value" autocomplete="off" spellcheck="false">
-          <button id="secretsRevealBtn" class="secret-eye" aria-label="reveal" title="reveal (hold)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
-        </div>
-        <div class="secret-gen" id="secretGen">
-          <div class="secret-gen-row">
-            <span class="secret-gen-label">generator</span>
-            <input id="secretGenLen" class="pg-scale secret-gen-len" type="range" min="8" max="64" step="1" value="20" aria-label="Generated secret length" title="length">
-            <span class="secret-gen-val" id="secretGenLenVal">20</span>
-            <button type="button" id="secretGenBtn" class="add-btn small secret-gen-btn">
-              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-6.7-3"/><path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 6.7 3"/><path d="M3 4v5h5"/><path d="M21 20v-5h-5"/></svg>
-              <span>generate secret</span>
+      <div class="sv-side">
+        <div class="sv-top">
+          <div class="vault-search" id="secretsSearchRow">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="secretsSearchInput" class="vault-search-input" type="text" placeholder="Search secrets" aria-label="Search secrets" autocomplete="off" spellcheck="false">
+            <button id="secretsSearchClear" class="vault-search-clear" aria-label="clear search" title="clear">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
             </button>
           </div>
-          <div class="secret-gen-opts">
-            <label class="secret-gen-opt"><input type="checkbox" id="secretGenUpper" checked> upper</label>
-            <label class="secret-gen-opt"><input type="checkbox" id="secretGenDigits" checked> digits</label>
-            <label class="secret-gen-opt"><input type="checkbox" id="secretGenSymbols" checked> symbols</label>
-            <span class="secret-gen-entropy" id="secretGenEntropy"></span>
+          <button id="secretsNewBtn" class="add-btn" type="button" title="New secret (Ctrl+N)">New</button>
+        </div>
+        <div class="sv-filters" id="secretsFilterTabs" role="group" aria-label="Filter secrets"></div>
+        <div id="secretsList" class="sv-list"></div>
+      </div>
+      <div class="sv-panel">
+        <div id="secretsDetail"></div>
+        <section id="secretsEditor" class="hidden" aria-labelledby="secretsEditorTitle">
+          <h2 class="jr-title" id="secretsEditorTitle">New secret</h2>
+          <div class="vault-pills" id="secretsCategoryPills">
+            <button type="button" class="vault-pill on" data-cat="login" aria-pressed="true">Login</button>
+            <button type="button" class="vault-pill" data-cat="api" aria-pressed="false">API key</button>
+            <button type="button" class="vault-pill" data-cat="ssh" aria-pressed="false">SSH</button>
+            <button type="button" class="vault-pill" data-cat="phone" aria-pressed="false">Phone</button>
+            <button type="button" class="vault-pill" data-cat="card" aria-pressed="false">Card</button>
+            <button type="button" class="vault-pill" data-cat="note" aria-pressed="false">Note</button>
           </div>
-          <p class="secret-gen-note">made on this device with local randomness. nothing leaves the vault.</p>
-        </div>
-        <div class="journal-search secret-field">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-          <input id="secretsUrl" class="journal-search-input" type="text" placeholder="url" title="optional link" aria-label="URL" autocomplete="off" spellcheck="false">
-        </div>
-        <textarea id="secretsNotes" class="vault-input secrets-notes-field" rows="2" placeholder="notes" title="optional notes" aria-label="Notes"></textarea>
-        <div class="secrets-actions">
-          <button id="secretsSaveBtn" class="add-btn">save secret</button>
-          <button id="secretsCancelBtn" class="add-btn ghost hidden">cancel</button>
-          <span class="secrets-hint">Ctrl+N new · Ctrl+S save · Enter while typing also saves</span>
-        </div>
-      </section>
-      <section class="journal-card">
-        <div class="journal-section-head">
-          <h3 class="journal-section-title">secrets</h3>
-          <span class="journal-count" id="secretsEntryCount"></span>
-        </div>
-        <div id="secretsList" class="secrets-list"></div>
-      </section>
-      <p class="vault-sub secrets-footnote">secrets are masked. copy clears after 30 seconds.</p>
+          <label class="sv-input" id="secretsLabelRow"><span id="secretsLabelName">Name</span><input id="secretsLabel" class="vault-input" type="text" autocomplete="off" spellcheck="false"></label>
+          <label class="sv-input" id="secretsUsernameRow"><span id="secretsUsernameName">Username</span><input id="secretsUsername" class="vault-input" type="text" autocomplete="off" spellcheck="false"></label>
+          <div class="sv-input" id="secretsSecretRow">
+            <label for="secretsSecret" id="secretsSecretName">Password</label>
+            <div class="sv-secret-box"><textarea id="secretsSecret" class="vault-input masked" rows="1" autocomplete="off" spellcheck="false"></textarea><button id="secretsRevealBtn" class="sv-btn" type="button" aria-pressed="false">Show</button></div>
+          </div>
+          <div class="secret-gen" id="secretGen">
+            <button type="button" id="secretGenBtn" class="sv-btn">Generate</button>
+            <input id="secretGenLen" class="pg-scale" type="range" min="8" max="64" step="1" value="20" aria-label="Generated length" title="length">
+            <span id="secretGenLenVal" class="hidden">20</span>
+            <label><input type="checkbox" id="secretGenUpper" checked> A-Z</label>
+            <label><input type="checkbox" id="secretGenDigits" checked> 0-9</label>
+            <label><input type="checkbox" id="secretGenSymbols" checked> !@#</label>
+            <span id="secretGenEntropy"></span>
+          </div>
+          <label class="sv-input" id="secretsUrlRow"><span id="secretsUrlName">Website</span><input id="secretsUrl" class="vault-input" type="text" autocomplete="off" spellcheck="false" placeholder="https://"></label>
+          <label class="sv-input" id="secretsOtpRow"><span id="secretsOtpName">2FA setup key</span><input id="secretsOtp" class="vault-input masked" type="text" autocomplete="off" spellcheck="false" placeholder="optional"></label>
+          <label class="sv-input" id="secretsNotesRow"><span id="secretsNotesName">Notes</span><textarea id="secretsNotes" class="vault-input" rows="3"></textarea></label>
+          <div class="sv-foot">
+            <button id="secretsSaveBtn" class="add-btn" type="button">Save</button>
+            <button id="secretsCancelBtn" class="sv-btn" type="button">Cancel</button>
+          </div>
+        </section>
+      </div>
     </div>
   </section>
 
@@ -512,8 +454,10 @@
         ASCII scene
         <select id="asciiScene">
           <option value="summit">Summit</option>
-          <option value="constellation">Constellation</option>
+          <option value="tide">Tide</option>
+          <option value="constellation">Galaxy</option>
           <option value="orbit">Orbit</option>
+          <option value="metropolis">Metropolis</option>
         </select>
       </label>
       <div class="vault-bg-custom" id="bgCustom" hidden>
@@ -527,20 +471,12 @@
       <p class="vault-sub">how unlocked files look in full-screen gallery view.</p>
       <div class="vault-pills" id="galleryStylePills">
         <button class="vault-pill" data-gallery="phantom">phantom</button>
-        <button class="vault-pill" data-gallery="phantom-v2">phantom v4</button>
         <button class="vault-pill" data-gallery="drift">drift</button>
       </div>
-      <button class="link pg-advanced-toggle hidden" id="pgAdvancedToggle" aria-expanded="false">advanced grid options</button>
       <div class="pg-grid-settings hidden" id="pgGridSettings">
         <div class="pg-setting-row">
-          <span class="pg-setting-label">grid</span>
-          <input id="pgColsInput" class="pg-grid-num" type="number" min="1" max="16" step="1" value="5" aria-label="grid columns" title="columns">
-          <span class="pg-setting-x">×</span>
-          <input id="pgRowsInput" class="pg-grid-num" type="number" min="0" max="30" step="1" value="" placeholder="auto" aria-label="grid rows" title="rows (0 = auto)">
-        </div>
-        <div class="pg-setting-row">
-          <span class="pg-setting-label">grid scale</span>
-          <input id="pgScaleInput" class="pg-scale" type="range" min="50" max="250" step="5" value="100" title="tile size" aria-label="Gallery tile size">
+          <span class="pg-setting-label">photo size</span>
+          <input id="pgScaleInput" class="pg-scale" type="range" min="60" max="180" step="5" value="100" title="photo size" aria-label="Gallery photo size">
           <span class="pg-scale-val" id="pgScaleVal">100%</span>
         </div>
       </div>

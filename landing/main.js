@@ -1,77 +1,137 @@
-import { landscape } from './scenes.js';
-import { phantom } from './phantom-flow.js';
-import sheetURL from './japan.png';
-const $ = id => document.getElementById(id);
-const frame = document.querySelector('iframe');
+// Landing page. The films and the encryption are the app's own modules.
+import { ASCII_SCENES, configureAsciiMotion, initAscii, refreshPrints } from '../pcvault/src/ascii.mjs';
+import { createPhantomGallery } from '../pcvault/src/phantom-gallery.mjs';
+import sheetUrl from './wall.jpg';
+import { encBytes, vaultImportAESKey } from '../pcvault/src/vault-crypto.mjs';
+
+const $ = (id) => document.getElementById(id);
+
+// ---- films: only the section on screen is drawn ----
+const NAMES = { summit: 'Summit', tide: 'Tide', constellation: 'Galaxy', orbit: 'Orbit', metropolis: 'Metropolis' };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let paused = reduced.matches;
-let scene=0;
-let time = 0;
-let last = 0;
-let animation = 0;
-let heroVisible = true;
+let scene = 0;
+configureAsciiMotion(() => paused);
 
-function expand(value) {
-  document.body.classList.toggle('expanded',value);
-  $('expand').textContent = value ? '×' : '⛶';
-  const label = value ? 'Close expanded demo' : 'Expand demo';
-  $('expand').setAttribute('aria-label',label);
-  $('expand').title = label;
-  if (value) frame.focus();
-  else $('try').focus({preventScroll:true});
-  updateMotion();
+function film(canvas, name) {
+  const control = initAscii(canvas, name);
+  new IntersectionObserver(([entry]) => control.setActive(entry.isIntersecting)).observe(canvas.parentElement);
+  return control;
 }
-$('try').onclick = () => expand(true);
-$('expand').onclick = () => expand(!document.body.classList.contains('expanded'));
+const day = film($('day'), ASCII_SCENES[scene]);
+film($('night'), 'constellation');
+
+function describe() {
+  $('motion').textContent = paused ? 'Play' : 'Pause';
+  const next = NAMES[ASCII_SCENES[(scene + 1) % ASCII_SCENES.length]];
+  $('scene').textContent = `${NAMES[ASCII_SCENES[scene]]} \u203a`;
+  $('scene').setAttribute('aria-label', `Scene: ${NAMES[ASCII_SCENES[scene]]}. Show ${next}`);
+}
+$('motion').onclick = () => { paused = !paused; describe(); refreshPrints(); };
+$('scene').onclick = () => {
+  scene = (scene + 1) % ASCII_SCENES.length;
+  day.setScene(ASCII_SCENES[scene]);
+  describe();
+};
+reduced.addEventListener('change', () => { paused = reduced.matches; describe(); refreshPrints(); });
+describe();
+
+// ---- the wordmark is completed once, at the end ----
+const whole = new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) return;
+  entry.target.classList.add('whole');
+  whole.disconnect();
+}, { threshold: 1 });
+whole.observe($('whole'));
+
+// ---- photo wall: the app's own gallery, built when it is nearly in view ----
+const SHAPES = [[412, 412], [412, 280], [290, 412], [412, 330], [330, 412]];
+async function buildWall() {
+  const sheet = new Image();
+  sheet.src = sheetUrl;
+  await sheet.decode();
+  const canvas = document.createElement('canvas');
+  const pen = canvas.getContext('2d');
+  const items = [];
+  for (let i = 0; i < 36; i++) {
+    const photo = (i * 4) % 9;
+    const [w, h] = SHAPES[(i + Math.floor(i / 9)) % SHAPES.length];
+    canvas.width = w;
+    canvas.height = h;
+    const slack = [[0, 0], [1, 1], [0.5, 0.5], [1, 0]][Math.floor(i / 9)];
+    pen.drawImage(sheet, 418 * (photo % 3) + 3 + (412 - w) * slack[0], 418 * Math.floor(photo / 3) + 3 + (412 - h) * slack[1], w, h, 0, 0, w, h);
+    items.push({ id: String(i), kind: 'photo', name: '', thumbUrl: canvas.toDataURL('image/jpeg', 0.9) });
+  }
+  const wall = createPhantomGallery($('photos'), {
+    grey: 1, wheel: false, tileScale: 1.1, reduced: () => paused,
+    onItemClick: () => { tabs.find((tab) => tab.dataset.tab === 'gallery').click(); $('sample').scrollIntoView(); },
+  });
+  if (!wall) { $('wall').hidden = true; return; }
+  $('photos').setAttribute('aria-label', 'Sample photo wall. Arrow keys look around, Enter opens the sample gallery.');
+  wall.setItems(items);
+}
+const nearWall = new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) return;
+  nearWall.disconnect();
+  buildWall().catch(() => { $('wall').hidden = true; });
+}, { rootMargin: '60%' });
+nearWall.observe($('wall'));
+
+// ---- sample vault ----
+const frame = document.querySelector('iframe');
+const tabs = [...document.querySelectorAll('[data-tab]')];
+const pill = document.querySelector('.tabs i');
+function placePill() {
+  const on = tabs.find((tab) => tab.getAttribute('aria-pressed') === 'true');
+  pill.style.width = `${on.offsetWidth}px`;
+  pill.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+function select(tab) {
+  for (const other of tabs) other.setAttribute('aria-pressed', String(other === tab));
+  placePill();
+}
+for (const tab of tabs) {
+  tab.onclick = () => {
+    select(tab);
+    frame.contentWindow.postMessage(tab.dataset.tab, '*');
+  };
+}
+new ResizeObserver(placePill).observe($('tabs'));
+document.fonts.ready.then(placePill);
 $('reset').onclick = () => {
-  $('feedback').textContent = 'Resetting sample…';
+  $('feedback').textContent = 'resetting…';
+  select(tabs[0]);
   frame.src = 'demo.html';
 };
-window.addEventListener('message',event => {
+window.addEventListener('message', (event) => {
   if (event.source !== frame.contentWindow) return;
-  if (event.data === 'vault-ready') $('feedback').textContent='Interactive sample · Resets on reload';
-  if (event.data === 'sample-error') $('feedback').textContent='Sample failed to load. Try resetting.';
-  if (event.data === 'collapse-vault' && document.body.classList.contains('expanded')) expand(false);
-});
-document.addEventListener('keydown',event=>{
-  if (event.key === 'Escape' && document.body.classList.contains('expanded')) expand(false);
-});
-document.querySelectorAll('[data-tab]').forEach(button=>{
-  button.onclick = () => {
-    expand(true);
-    frame.contentWindow.postMessage(button.dataset.tab,'*');
-  };
+  if (event.data === 'vault-ready') $('feedback').textContent = '';
+  if (event.data === 'sample-error') $('feedback').textContent = "The sample didn't load. Try Reset.";
 });
 
-
-const sheet=new Image();
-sheet.src=sheetURL;
-let paint;
-sheet.decode().then(()=>{
- phantom($('wall'),sheet,reduced);
- paint=landscape($('land'),sheet);
- updateMotion();
-});
-function refresh(){paint?.(scene,time)}
-function animate(now){
- if(now-last>55){
-   time+=Math.min(100,now-last)/1000;last=now;refresh();
- }
- animation=requestAnimationFrame(animate);
+// ---- live encryption, as the app does it: a fresh key for every save ----
+const narrow = matchMedia('(max-width:1100px)');
+let turn = 0;
+async function encrypt() {
+  const mine = ++turn;
+  const text = new TextEncoder().encode($('plain').value);
+  const key = await vaultImportAESKey(crypto.getRandomValues(new Uint8Array(32)));
+  const { data } = await encBytes(key, text);
+  if (mine !== turn) return; // a newer keystroke finished first
+  const width = narrow.matches ? 8 : 16;
+  const dump = document.createDocumentFragment();
+  for (let at = 0; at < data.length; at += width) {
+    const row = data.subarray(at, at + width);
+    const offset = document.createElement('b');
+    offset.textContent = at.toString(16).padStart(4, '0');
+    const ascii = document.createElement('b');
+    ascii.textContent = [...row].map((byte) => (byte > 32 && byte < 127 ? String.fromCharCode(byte) : '.')).join('');
+    const hex = [...row].map((byte) => byte.toString(16).padStart(2, '0')).join(' ').padEnd(width * 3 - 1);
+    dump.append(offset, `  ${hex}  `, ascii, '\n');
+  }
+  $('dump').replaceChildren(dump);
+  $('count').textContent = `${text.length} bytes in, ${data.length} bytes out. The extra 16 reveal any tampering.`;
 }
-function updateMotion(){
- cancelAnimationFrame(animation);
- $('motion').textContent=paused?'▷':'Ⅱ';
- $('motion').setAttribute('aria-label',paused?'Play scene':'Pause scene');
- refresh();
- if(!paused&&heroVisible&&!document.hidden&&!document.body.classList.contains('expanded'))animation=requestAnimationFrame(animate);
-}
-$('scene').onclick=()=>{
- scene=(scene+1)%3;
- $('scene').textContent=['01 / Fuji →','02 / Crane →','03 / Tokyo →'][scene];refresh();
-};
-$('motion').onclick=()=>{paused=!paused;updateMotion()};
-reduced.onchange=()=>{paused=reduced.matches;updateMotion()};
-document.addEventListener('visibilitychange',updateMotion);
-new IntersectionObserver(([entry])=>{heroVisible=entry.isIntersecting;updateMotion()}).observe(document.querySelector('.hero'));
-window.addEventListener('resize',refresh);
+$('plain').addEventListener('input', encrypt);
+narrow.addEventListener('change', encrypt);
+encrypt();

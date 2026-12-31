@@ -20,7 +20,7 @@ if (boot < 0 || bridge < 0) throw new Error('Check the renderer boot sequence be
 const fixture = read('sample.js').replace('JAPAN_SHEET',JSON.stringify('data:image/png;base64,'+fs.readFileSync('japan.png').toString('base64')));
 const code = source.slice(0,bridge) + '  await openSample();\n}\n' + fixture;
 const common = {absWorkingDir:__dirname,bundle:true,minify:true,legalComments:'eof'};
-esbuild.buildSync({...common, loader:{'.png':'dataurl'},entryPoints:['main.js'], outfile:'site.js'});
+esbuild.buildSync({...common, entryPoints:['main.js'], outfile:'site.js', loader:{'.jpg':'dataurl'}});
 esbuild.buildSync({...common, stdin:{contents:code,resolveDir:path.resolve(src)},outfile:'demo.js',
   external:['./vendor/pdfjs/*'],define:{'import.meta.url':'location.href','localStorage':'sampleSettings'}});
 fs.writeFileSync('demo.html',markup);

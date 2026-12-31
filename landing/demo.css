@@ -1,34 +1,27 @@
-/* Compact presentation of the desktop renderer, inside the sample window. */
-body.theme-mono, html.theme-mono { --bg:#faf9f6; --card:#fff; --cream:#faf9f6 }
-body { padding:0 17px 20px; scrollbar-width:thin }
-html { scrollbar-width:thin; scrollbar-color:#c6c4be transparent }
+/* The desktop renderer inside the sample window: same mono theme, photos in grey. */
+body { padding:0 1.4rem 1.6rem }
 body .titlebar, #vaultPathLine, #actionSidebar, #addFilesBtn, #journalExportBtn, #itemExportBtn, #viewerFullscreenBtn { display:none!important }
+/* the page's own tabs switch between spaces */
+body .vault-tabs { display:none!important }
 body.unlocked:not(.gallery-mode) #screen-unlocked { padding:0 }
-body .wrap { padding-top:15px }
-.vault-tabs { margin:0 0 13px; justify-content:center }
-.vault-tabs-gap { display:none }
-#vaultTabs { width:100%; border-radius:9px; padding:3px }
-#vaultTabs button { flex:1; font-size:12px; height:34px; padding:0; text-align:center }
-#vaultPane { display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center }
-#searchRow { margin:0; min-width:0; padding:6px 10px; min-height:36px }
-#searchRow input { font:13px Arial,sans-serif }
-.file-tools { margin:0; gap:5px }
-.file-tools select { font-size:11px; min-height:36px; padding:0 6px }
+body .wrap { padding-top:1.4rem }
+#grid img, #itemImg, #phantomGallery { filter:grayscale(1) contrast(1.06) }
+#vaultPane { display:grid; grid-template-columns:1fr auto; gap:.8rem; align-items:center }
+#searchRow { margin:0; min-width:0 }
+.file-tools { margin:0 }
 #searchCount { display:none }
 #grid, .vault-empty { grid-column:1/-1 }
-#grid { margin:0; columns:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+#grid { margin:.4rem 0 0; columns:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem }
 #grid .vault-photo-cell { margin:0; min-width:0 }
-#grid .cell-media { border-radius:7px; aspect-ratio:1.46 }
+#grid .cell-media { border-radius:7px; aspect-ratio:1.5 }
 #grid img { width:100%; height:100%; object-fit:cover }
-#grid .cell-name { font:12px/1.4 'JetBrains Mono',monospace; color:#363431; padding:5px 0 0; margin:0 }
 #viewerStage { inset:0 }
-@media(max-width:540px) {
-  body { padding-inline:10px }
+@media(max-width:640px) {
+  body { padding-inline:.8rem }
   #vaultPane { display:block }
-  .file-tools { margin:8px 0 }
-  #grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px }
-  #vaultTabs button { font-size:10px }
-  #grid .cell-name { font-size:10px }
-  .secrets-toolbar { flex-wrap:wrap }
+  .file-tools { margin:.6rem 0 }
+  #grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem }
 }
-
+/* the frame has no title bar above it */
+.jr-side, .sv-side { top:1rem; height:calc(100vh - 3rem) }
+@media(max-width:859px) { .jr-side, .sv-side { height:auto } }
