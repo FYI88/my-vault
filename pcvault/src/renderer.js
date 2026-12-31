@@ -22,6 +22,8 @@ import { initParticles } from './particles.mjs';
 import { createPhantomGallery } from './phantom-gallery.mjs';
 import { createDriftWall } from './drift-wall.mjs';
 import { parseOtp, otpCode } from './otp.mjs';
+import { createSky } from './sky.mjs';
+import { createPhotoView, createPlayer, createPdfView } from './viewer.mjs';
 import {
   emptyYear, parseYearJSON, serializeYear, todayKey, yearKey, calcStreak, sortedDayKeys,
   yearOf, searchYear, exportYearMarkdown, entryWordCount, growthStage, dateKey, journalTags, openTasks,
@@ -32,7 +34,7 @@ const LS_IDLE = 'pcvault.idleMin';
 const LS_BG = 'pcvault.bg';
 const LS_ASCII_SCENE = 'pcvault.asciiScene';
 const LS_CHROME = 'pcvault.chrome'; // 'mac' (default) or 'win' — titlebar controls style
-const LS_THEME = 'pcvault.theme'; // 'mono' (default) or 'cream' — the whole-app look
+const LS_THEME = 'pcvault.theme'; // 'mono' (default), 'dark' (mono inverted) or 'cream' — the whole-app look
 const LS_FONT = 'pcvault.font'; // optional local font override; 'default' follows the theme
 const LS_GALLERY = 'pcvault.galleryStyle'; // legacy machine-local fallback — the choice now rides in the vault file
 const LS_ORIGINALS = 'pcvault.originals'; // 'keep' (default) or 'delete' — offer to delete originals after verified import
@@ -45,6 +47,7 @@ const IDLE_OPTIONS = [0, 1, 5, 15];
 const ICON_PATHS = {
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
   film: '<rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
   eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
@@ -97,48 +100,88 @@ let editingSecretId = null; // null = new secret, else id of secret being edited
 
 function sessionActive(id) { return state.unlocked && state.sessionId === id; }
 
-// ---- immersive viewer (full-bleed stage + floating chrome) ----
-let viewerZoom = 1;          // photo zoom factor (1 = fit)
-let viewerPanX = 0;
-let viewerPanY = 0;
-let viewerZoomDrag = null;   // active pan gesture
-let chromeTimer = null;
-let chromeHidden = false;
-const CHROME_IDLE_MS = 2500; // stillness before the HUD fades out
+// ---- item viewer: title bar, stage, toolbar. Nothing sits on top of the file. ----
+let photoView = null;
+let player = null;
+let pdfView = null;
+let viewerBusyTimer = 0;
+let chromeTimer = 0;
+let viewerReturnFocus = null;
+let textSize = 14;
+const CHROME_IDLE_MS = 2500; // stillness before the bars leave a fullscreen photo or video
 
 function viewerOpen() { return !$('itemOverlay').classList.contains('hidden'); }
 
+// The page behind the viewer must not take clicks, focus or keys.
+function setViewerShown(on) {
+  if (on && !viewerOpen()) viewerReturnFocus = document.activeElement;
+  showOverlay('itemOverlay', on);
+  document.querySelectorAll('.screen').forEach((screen) => { screen.inert = on; });
+  if (on) return;
+  if (viewerReturnFocus?.isConnected && viewerReturnFocus !== document.body) viewerReturnFocus.focus({ preventScroll: true });
+  viewerReturnFocus = null;
+}
+// Which toolbar belongs to this file: 'photo', 'media', 'pdf', 'text' or none.
+function setViewerTools(kind) {
+  $('itemOverlay').dataset.tools = kind || '';
+  setHidden('viewerTools', !kind);
+  for (const name of ['photo', 'media', 'pdf', 'text']) setHidden(name + 'Tools', name !== kind);
+}
 function setChromeHidden(hidden) {
-  chromeHidden = hidden;
-  $('viewerTop').classList.toggle('chrome-hidden', hidden);
-  $('viewerBottom').classList.toggle('chrome-hidden', hidden);
+  $('itemOverlay').classList.toggle('chrome-hidden', hidden);
 }
-function pokeChrome(e) {
-  if (!viewerOpen()) return;
-  // keep the chrome visible while the cursor rests on a HUD control
-  if (e && e.target && e.target.closest && e.target.closest('.viewer-hud')) return;
-  setChromeHidden(false);
+function pokeChrome() {
   clearTimeout(chromeTimer);
-  chromeTimer = setTimeout(() => { if (viewerOpen()) setChromeHidden(true); }, CHROME_IDLE_MS);
+  setChromeHidden(false);
+  if (!document.fullscreenElement) return;
+  chromeTimer = setTimeout(() => {
+    const kind = $('itemOverlay').dataset.tools;
+    if (viewerOpen() && document.fullscreenElement && (kind === 'photo' || (kind === 'media' && !$('itemVideo').paused))) setChromeHidden(true);
+  }, CHROME_IDLE_MS);
 }
-
-function resetViewerZoom() {
-  viewerZoom = 1;
-  viewerPanX = 0;
-  viewerPanY = 0;
-  viewerZoomDrag = null;
-  const img = $('itemImg');
-  img.classList.remove('zoomed', 'dragging');
-  img.style.transform = '';
-  img.style.transformOrigin = '';
+function resetViewerZoom() { photoView?.reset(); }
+function viewerMessage(text) {
+  clearTimeout(viewerBusyTimer);
+  setHidden('viewerBusy', true);
+  $('itemErr').textContent = text;
+  setHidden('itemErr', !text);
 }
-function setViewerZoom(zoom, oxPct, oyPct) {
-  viewerZoom = Math.min(5, Math.max(1, zoom));
-  const img = $('itemImg');
-  img.style.transformOrigin = `${oxPct}% ${oyPct}%`;
-  img.classList.toggle('zoomed', viewerZoom > 1);
-  if (viewerZoom <= 1) viewerPanX = viewerPanY = 0;
-  img.style.transform = `translate(${viewerPanX}px, ${viewerPanY}px) scale(${viewerZoom})`;
+function disarmDelete() {
+  const btn = $('itemDeleteBtn');
+  clearTimeout(deleteTimer);
+  btn.dataset.arm = '';
+  btn.classList.remove('armed');
+  btn.textContent = 'Delete';
+}
+let deleteTimer = 0;
+// Take the last file off the stage and out of memory.
+function clearStage() {
+  viewerMessage('');
+  disarmDelete();
+  setViewerTools('');
+  resetViewerZoom();
+  closePdf();
+  const video = $('itemVideo');
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  $('itemImg').removeAttribute('src');
+  releaseViewerUrl();
+  for (const id of ['itemVideo', 'itemImg', 'itemDocInfo', 'itemText', 'viewerPlay']) setHidden(id, true);
+  for (const id of ['itemTextContent', 'itemTitle', 'itemDate', 'docName', 'docMeta']) $(id).textContent = '';
+  $('itemTitle').title = $('docName').title = '';
+}
+function setTextSize(px) {
+  textSize = Math.min(28, Math.max(10, px));
+  $('itemTextContent').style.fontSize = textSize + 'px';
+  $('textSizeLabel').textContent = textSize + ' px';
+}
+// + and - and 0 act on whatever is open.
+function viewerZoomBy(way) {
+  const kind = $('itemOverlay').dataset.tools;
+  if (kind === 'photo') { if (way) photoView?.zoom(way > 0 ? 1.25 : 0.8); else photoView?.fit(); }
+  if (kind === 'pdf') { if (way) pdfView?.zoom(way); else pdfView?.fit(); }
+  if (kind === 'text') setTextSize(way ? textSize + way * 2 : 14);
 }
 
 function viewerNav(delta) {
@@ -157,17 +200,11 @@ function toggleFullscreen() {
 }
 
 // ---- auth-screen particle background (welcome/create/locked/seed) ----
+let sky = null; // stars behind the unlocked vault
 let bgCtrl = null; // background controller — wormhole or particles, per settings
 const AUTH_SCREENS = new Set(['welcome', 'create', 'locked', 'seed', 'settings']);
 
-// ---- in-app PDF viewer (offline pdf.js, canvas-rendered) ----
-let pdfDoc = null;        // pdf.js document proxy (numPages / getPage)
 let pdfTask = null;       // pdf.js loading task (owns destroy())
-let pdfPage = 1;          // current page (1-based)
-let pdfPageCount = 0;
-let pdfScale = 1;         // current zoom factor
-let pdfRenderTask = null; // in-flight page render, cancelled when paging/leaving
-let pdfRenderSeq = 0;     // stale-render guard (rapid paging)
 let pdfjsReady = null;    // lazy import of pdf.js + its worker module
 
 // ---- screens ----
@@ -191,6 +228,7 @@ async function show(name) {
   document.body.classList.toggle('head-settings', name === 'settings');
   document.body.classList.toggle('auth-screen', AUTH_SCREENS.has(name));
   if (bgCtrl) bgCtrl.setActive(AUTH_SCREENS.has(name));
+  if (sky) sky.setActive(name === 'unlocked');
   // sidebar only visible on the unlocked screen
   const sidebar = $('actionSidebar');
   if (sidebar) sidebar.classList.toggle('hidden', name !== 'unlocked');
@@ -221,21 +259,10 @@ function closeItemOverlay() {
   const finish = () => {
     overlayClosing = false;
     ov.classList.remove('closing');
-    showOverlay('itemOverlay', false);
+    setViewerShown(false);
     currentItemId = null;
     currentItemKind = null;
-    closePdf();
-    const video = $('itemVideo');
-    video.pause(); video.removeAttribute('src'); video.load();
-    $('itemImg').removeAttribute('src');
-    releaseViewerUrl();
-    setHidden('itemVideo', true);
-    setHidden('itemImg', true);
-    setHidden('itemDocInfo', true);
-    setHidden('itemText', true);
-    setHidden('viewerPlay', true);
-    $('itemTextContent').textContent = '';
-    resetViewerZoom();
+    clearStage();
     clearTimeout(chromeTimer);
     setChromeHidden(false);
   };
@@ -436,8 +463,10 @@ function ensureHelpOverlay() {
         </div>
         <div><h4>vault & viewer</h4>
           <p><kbd>Ctrl</kbd>+<kbd>I</kbd> add files &nbsp; <kbd>←</kbd> / <kbd>→</kbd> prev / next</p>
-          <p><kbd>f</kbd> fullscreen &nbsp; <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd> zoom (photo)</p>
-          <p><kbd>Space</kbd> play / pause video</p>
+          <p><kbd>f</kbd> fullscreen &nbsp; <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd> zoom photo, PDF or text</p>
+          <p><kbd>1</kbd> actual size &nbsp; <kbd>r</kbd> rotate (photo)</p>
+          <p><kbd>Space</kbd> play / pause &nbsp; <kbd>Shift</kbd>+<kbd>←</kbd> / <kbd>→</kbd> skip 5 s &nbsp; <kbd>m</kbd> mute</p>
+          <p><kbd>PageUp</kbd> / <kbd>PageDown</kbd> turn PDF pages</p>
           <p><kbd>Ctrl</kbd>+<kbd>E</kbd> export current &nbsp; <kbd>Delete</kbd> delete</p>
           <p><kbd>Esc</kbd> close viewer</p>
         </div>
@@ -946,27 +975,12 @@ function lock() {
   }
   setHidden('phantomGallery', true);
   if ($('galleryExitBtn')) setHidden('galleryExitBtn', true);
-  showOverlay('itemOverlay', false);
-  $('itemTitle').textContent = ''; $('itemTitle').title = '';
-  $('itemDate').textContent = '';
-  if ($('docName')) { $('docName').textContent = ''; $('docName').title = ''; }
-  if ($('docMeta')) $('docMeta').textContent = '';
-  $('itemImg').removeAttribute('src');
-  setHidden('itemImg', true);
-  setHidden('viewerPlay', true);
-  resetViewerZoom();
+  viewerReturnFocus = null; // it may point at a decrypted tile
+  setViewerShown(false);
+  clearStage();
   clearTimeout(chromeTimer);
   setChromeHidden(false);
   if (document.fullscreenElement) document.exitFullscreen();
-  const video = $('itemVideo');
-  video.pause();
-  video.removeAttribute('src');
-  video.load();
-  setHidden('itemVideo', true);
-  setHidden('itemDocInfo', true);
-  closePdf();
-  $('itemTextContent').textContent = '';
-  setHidden('itemText', true);
   $('unlockPass').value = '';
   if ($('changeCur')) $('changeCur').value = '';
   if ($('changeNew')) $('changeNew').value = '';
@@ -2059,7 +2073,7 @@ function makeGalleryController(kind) {
   const phantom = kind === 'phantom' && createPhantomGallery(host, {
     ground,
     tileScale: galleryScale(),
-    reduced: reducedMotion,
+    reduced: () => reducedMotion() || viewerOpen(), // rest while a file covers the wall
     onItemClick: (item) => openItem(item.id),
   });
   // Without WebGL2 the plain-DOM wall still works.
@@ -3068,7 +3082,6 @@ function decodeText(bytes) {
 // main thread, which is fine for the personal documents this vault holds.
 const PDF_CMAP_URL = new URL('./vendor/pdfjs/cmaps/', import.meta.url).href;
 const PDF_FONT_URL = new URL('./vendor/pdfjs/standard_fonts/', import.meta.url).href;
-const PDF_ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 
 function ensurePdfjs() {
   if (!pdfjsReady) {
@@ -3083,99 +3096,34 @@ function ensurePdfjs() {
   return pdfjsReady;
 }
 
-function updatePdfChrome() {
-  $('pdfPageLabel').textContent = pdfPageCount ? `page ${pdfPage} of ${pdfPageCount}` : '';
-  $('pdfZoomLabel').textContent = Math.round(pdfScale * 100) + '%';
-  $('pdfPrev').disabled = !pdfDoc || pdfPage <= 1;
-  $('pdfNext').disabled = !pdfDoc || pdfPage >= pdfPageCount;
-}
-
-async function renderPdfPage() {
-  if (!pdfDoc) return;
-  const seq = ++pdfRenderSeq;
-  if (pdfRenderTask) { try { pdfRenderTask.cancel(); } catch (e) { /* superseded */ } pdfRenderTask = null; }
-  const page = await pdfDoc.getPage(pdfPage);
-  if (seq !== pdfRenderSeq || !pdfDoc || !state.unlocked) { page.cleanup(); return; } // stale or locked
-  const viewport = page.getViewport({ scale: pdfScale });
-  const dpr = window.devicePixelRatio || 1;
-  const canvas = $('pdfCanvas');
-  const ctx = canvas.getContext('2d', { alpha: false });
-  canvas.width = Math.floor(viewport.width * dpr);
-  canvas.height = Math.floor(viewport.height * dpr);
-  canvas.style.width = Math.floor(viewport.width) + 'px';
-  canvas.style.height = Math.floor(viewport.height) + 'px';
-  const transform = dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null;
-  const task = page.render({ canvasContext: ctx, viewport, transform });
-  pdfRenderTask = task;
-  try {
-    await task.promise;
-  } catch (err) {
-    if (err && err.name === 'RenderingCancelledException') return; // paged away — expected
-    throw err;
-  } finally {
-    if (pdfRenderTask === task) pdfRenderTask = null;
-  }
-  if (seq === pdfRenderSeq) $('pdfScroll').scrollTop = 0;
-}
-
 async function openPdf(itemId, bytes) {
   const session = state.sessionId;
   const view = viewerSeq;
+  const alive = () => sessionActive(session) && view === viewerSeq && currentItemId === itemId;
   closePdf(); // drop any previous document
+  const data = new Uint8Array(bytes).slice(); // pdf.js may detach what it's handed, and the caller wipes its own
   const pdfjsLib = await ensurePdfjs();
-  if (!sessionActive(session) || view !== viewerSeq || currentItemId !== itemId) return;
-  const data = new Uint8Array(bytes); // pdf.js may detach what it's handed — give it a copy
+  if (!alive()) return;
   const task = pdfjsLib.getDocument({
     data,
     cMapUrl: PDF_CMAP_URL,
     cMapPacked: true,
     standardFontDataUrl: PDF_FONT_URL,
   });
-  const doc = await task.promise;
-  if (!sessionActive(session) || view !== viewerSeq || currentItemId !== itemId) { task.destroy().catch(() => {}); return; }
   pdfTask = task;
-  pdfDoc = doc;
-  pdfPageCount = doc.numPages;
-  pdfPage = 1;
-  pdfScale = 1;
-  setHidden('itemPdf', false);
-  updatePdfChrome();
-  await renderPdfPage();
+  const doc = await task.promise;
+  if (!alive()) { task.destroy().catch(() => {}); return; }
+  setHidden('itemPdf', false); // it needs a size before the pages are laid out
+  setViewerTools('pdf');
+  if (await pdfView.open(doc, alive)) $('itemPdf').focus({ preventScroll: true });
 }
 
 function closePdf() {
-  pdfRenderSeq++;
-  if (pdfRenderTask) { try { pdfRenderTask.cancel(); } catch (e) { /* noop */ } pdfRenderTask = null; }
   const task = pdfTask;
   pdfTask = null;
-  pdfDoc = null;
+  pdfView?.close();
   if (task) { try { task.destroy().catch(() => {}); } catch (e) { /* noop */ } }
-  pdfPage = 1;
-  pdfPageCount = 0;
-  pdfScale = 1;
-  const canvas = $('pdfCanvas');
-  canvas.width = 1;
-  canvas.height = 1;
-  canvas.removeAttribute('style');
   setHidden('itemPdf', true);
-}
-
-function pdfGo(delta) {
-  if (!pdfDoc) return;
-  const next = pdfPage + delta;
-  if (next < 1 || next > pdfPageCount) return;
-  pdfPage = next;
-  updatePdfChrome();
-  renderPdfPage();
-}
-
-function pdfZoom(delta) {
-  if (!pdfDoc) return;
-  const idx = PDF_ZOOM_STEPS.indexOf(pdfScale);
-  const next = idx === -1 ? 1 : Math.min(PDF_ZOOM_STEPS.length - 1, Math.max(0, idx + delta));
-  pdfScale = PDF_ZOOM_STEPS[next];
-  updatePdfChrome();
-  renderPdfPage();
 }
 
 // ---- item view ----
@@ -3192,33 +3140,20 @@ async function openItem(id, dir) {
   currentItemKind = rec.kind;
   const viewIdx = files.findIndex((r) => r.id === id);
   $('viewerCount').textContent = `${viewIdx + 1} of ${files.length}`;
-  setHidden('itemErr', true);
-  resetViewerZoom();
-  setHidden('viewerPlay', true);
-  $('itemTitle').textContent = '';
-  $('itemDate').textContent = '';
-  $('itemImg').removeAttribute('src');
-  setHidden('itemImg', true);
-  const video = $('itemVideo');
-  video.pause();
-  video.removeAttribute('src');
-  video.load();
-  releaseViewerUrl();
-  setHidden('itemVideo', true);
-  setHidden('itemDocInfo', true);
-  closePdf();
-  $('itemTextContent').textContent = '';
-  setHidden('itemText', true);
+  $('viewerPrevBtn').disabled = $('viewerNextBtn').disabled = files.length < 2;
+  clearStage();
   $('viewerStage').dataset.dir = dir || 'in';
-  showOverlay('itemOverlay', true);
-  pokeChrome(); // show the chrome; it fades out after a moment of stillness
+  setViewerShown(true);
+  $('viewerStage').focus?.({ preventScroll: true });
+  viewerBusyTimer = setTimeout(() => { if (alive()) setHidden('viewerBusy', false); }, 250);
+  pokeChrome();
   try {
     const itemKey = await unwrapItemKey(state.dek, rec);
     if (!alive()) return;
     const name = await decText(itemKey, { iv: rec.nameIv, data: rec.name });
     if (!alive()) return;
-    $('itemTitle').textContent = shortName(name);
-    $('itemTitle').title = name; // full name on hover, always
+    $('itemTitle').textContent = name; // the bar has room; CSS trims what does not fit
+    $('itemTitle').title = name;
     const metaBits = [new Date(rec.createdAt).toLocaleString()];
     if (rec.mime) metaBits.push(rec.mime);
     if (rec.kind !== 'photo' && rec.size != null) metaBits.push(fmtSize(rec.size));
@@ -3237,10 +3172,13 @@ async function openItem(id, dir) {
       viewerUrl = url;
       const img = $('itemImg');
       img.src = url;
-      try { await img.decode(); } catch { /* still show it */ }
+      try { await img.decode(); } catch { if (alive()) viewerMessage("This photo can't be shown. Export a copy to open it in another app."); return; }
       if (!alive()) return;
       setHidden('itemImg', false);
-    } else if (rec.kind === 'video') {
+      setViewerTools('photo');
+      photoView?.show();
+    } else if (rec.kind === 'video' || rec.mime?.startsWith('audio/')) {
+      const audio = rec.kind !== 'video';
       const plain = await decryptRecord(itemKey, rec, alive);
       if (!alive()) { vaultWipeRaw(plain); return; }
       let blob;
@@ -3252,9 +3190,14 @@ async function openItem(id, dir) {
       const url = URL.createObjectURL(blob);
       state.urls.add(url);
       viewerUrl = url;
-      setHidden('itemVideo', false);
+      if (audio) { // nothing to look at: name it and let the toolbar play it
+        currentItemKind = 'audio';
+        showDocCard('music', name, rec);
+      }
+      setHidden('itemVideo', audio);
       $('itemVideo').src = url;
-      setHidden('viewerPlay', false); // paused → the big play button sits over the frame
+      setViewerTools('media');
+      setHidden('viewerPlay', audio); // shown until playback starts
     } else {
       // docs: PDF and text render in-app; everything else falls back to icon + export
       const plain = await decryptRecord(itemKey, rec, alive);
@@ -3271,24 +3214,120 @@ async function openItem(id, dir) {
           }
           $('itemTextContent').textContent = text; // textContent, never innerHTML — the file is untrusted
           setHidden('itemText', false);
+          setViewerTools('text');
+          $('itemText').scrollTop = 0;
+          $('itemText').focus?.({ preventScroll: true });
         } else {
-          $('docIcon').innerHTML = ic('file');
-          $('docName').textContent = shortName(name);
-          $('docName').title = name;
-          $('docMeta').textContent = fmtSize(rec.size);
-          setHidden('itemDocInfo', false);
+          showDocCard('file', name, rec, 'No preview for this kind of file. Export a copy to open it.');
         }
       } finally {
         vaultWipeRaw(plain);
       }
     }
+    if (alive()) { clearTimeout(viewerBusyTimer); setHidden('viewerBusy', true); }
   } catch (err) {
     if (!alive()) return;
-    // tampered/damaged record — loud, with delete still armed (the repair path)
+    // tampered/damaged record — loud, with delete still available (the repair path)
     closePdf();
+    setViewerTools('');
     setHidden('viewerPlay', true);
-    setHidden('itemErr', false);
+    viewerMessage("This file couldn't be read. A backup may still have it. Deleting it removes it from this vault.");
   }
+}
+function showDocCard(icon, name, rec, hint) {
+  $('docIcon').innerHTML = ic(icon);
+  $('docName').textContent = name;
+  $('docName').title = name;
+  $('docMeta').textContent = fmtSize(rec.size) + (hint ? '. ' + hint : '');
+  setHidden('itemDocInfo', false);
+}
+
+function wireViewer() {
+  const overlay = $('itemOverlay');
+  const video = $('itemVideo');
+  photoView = createPhotoView($('viewerStage'), $('itemImg'), ({ percent, fitted }) => {
+    $('photoZoomLabel').textContent = percent + '%';
+    $('photoFit').setAttribute('aria-pressed', String(fitted));
+  });
+  player = createPlayer(video, {
+    play: $('mediaPlay'), seek: $('mediaSeek'), now: $('mediaNow'), total: $('mediaTotal'),
+    mute: $('mediaMute'), volume: $('mediaVolume'), speed: $('mediaSpeed'),
+  }, (playing) => {
+    setHidden('viewerPlay', playing || currentItemKind !== 'video');
+    pokeChrome();
+  });
+  pdfView = createPdfView($('itemPdf'), ({ page, pages, percent, fitted }) => {
+    if (document.activeElement !== $('pdfPageInput')) $('pdfPageInput').value = String(page);
+    $('pdfPageLabel').textContent = `of ${pages}`;
+    $('pdfZoomLabel').textContent = percent + '%';
+    $('pdfPrev').disabled = page <= 1;
+    $('pdfNext').disabled = page >= pages;
+    $('pdfFit').setAttribute('aria-pressed', String(fitted));
+  });
+  const click = (id, run) => $(id).addEventListener('click', run);
+  click('viewerPrevBtn', () => viewerNav(-1));
+  click('viewerNextBtn', () => viewerNav(1));
+  click('viewerFullscreenBtn', toggleFullscreen);
+  click('photoZoomOut', () => viewerZoomBy(-1));
+  click('photoZoomIn', () => viewerZoomBy(1));
+  click('photoFit', () => photoView.fit());
+  click('photoActual', () => photoView.actual());
+  click('photoRotate', () => photoView.rotate());
+  click('pdfPrev', () => pdfView.turn(-1));
+  click('pdfNext', () => pdfView.turn(1));
+  click('pdfZoomOut', () => viewerZoomBy(-1));
+  click('pdfZoomIn', () => viewerZoomBy(1));
+  click('pdfFit', () => pdfView.fit());
+  $('pdfPageInput').addEventListener('focus', () => $('pdfPageInput').select());
+  $('pdfPageInput').addEventListener('change', () => { pdfView.go(Number($('pdfPageInput').value)); $('itemPdf').focus({ preventScroll: true }); });
+  click('textSmaller', () => viewerZoomBy(-1));
+  click('textLarger', () => viewerZoomBy(1));
+  click('textWrap', () => {
+    const wrap = $('textWrap').getAttribute('aria-pressed') !== 'true';
+    $('textWrap').setAttribute('aria-pressed', String(wrap));
+    $('itemText').classList.toggle('no-wrap', !wrap);
+  });
+  click('viewerPlay', () => player.toggle());
+  video.addEventListener('click', () => player.toggle());
+  video.addEventListener('dblclick', toggleFullscreen);
+  video.addEventListener('error', () => {
+    if (!viewerOpen() || !video.getAttribute('src')) return;
+    setHidden('itemVideo', true);
+    setHidden('viewerPlay', true);
+    setHidden('itemDocInfo', true);
+    setViewerTools('');
+    viewerMessage("This format can't be played here. Export a copy to play it in another app.");
+  });
+  // Mouse clicks leave focus where it was, so the arrow keys and Space keep working.
+  overlay.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+  overlay.addEventListener('change', (e) => { if (e.target.type === 'range') $('viewerStage').focus({ preventScroll: true }); });
+  overlay.addEventListener('pointermove', pokeChrome);
+  document.addEventListener('fullscreenchange', pokeChrome);
+}
+
+// Keys while a file is open. Returns true when the key was used.
+function viewerKey(e) {
+  const target = e.target;
+  const kind = $('itemOverlay').dataset.tools;
+  const onButton = target.tagName === 'BUTTON';
+  if (target.type === 'range' && e.key.startsWith('Arrow')) return false; // the slider has focus
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const way = e.key === 'ArrowLeft' ? -1 : 1;
+    if (e.shiftKey && kind === 'media') player?.seekBy(way * 5); else viewerNav(way);
+    return true;
+  }
+  const key = e.key.toLowerCase();
+  if (key === 'f') { toggleFullscreen(); return true; }
+  if (key === '+' || key === '=') { viewerZoomBy(1); return true; }
+  if (key === '-' || key === '_') { viewerZoomBy(-1); return true; }
+  if (key === '0') { viewerZoomBy(0); return true; }
+  if (key === '1' && kind === 'photo') { photoView?.actual(); return true; }
+  if (key === 'r' && kind === 'photo') { photoView?.rotate(); return true; }
+  if (key === 'm' && kind === 'media') { player?.mute(); return true; }
+  if (key === ' ' && kind === 'media' && !onButton) { player?.toggle(); return true; }
+  if (kind === 'pdf' && (key === 'pageup' || key === 'pagedown')) { pdfView?.turn(key === 'pageup' ? -1 : 1); return true; }
+  if (key === 'delete') { handleDelete(); return true; }
+  return false;
 }
 
 // export a decrypted copy — the only path that writes plaintext to disk, and only
@@ -3331,17 +3370,12 @@ async function handleDelete() {
   if (btn.dataset.arm !== '1') {
     btn.dataset.arm = '1';
     btn.classList.add('armed');
-    btn.textContent = 'click again to delete';
-    setTimeout(() => {
-      btn.dataset.arm = '';
-      btn.classList.remove('armed');
-      btn.textContent = 'delete';
-    }, 4000);
+    btn.textContent = 'Delete for good?';
+    clearTimeout(deleteTimer);
+    deleteTimer = setTimeout(disarmDelete, 4000);
     return;
   }
-  btn.dataset.arm = '';
-  btn.classList.remove('armed');
-  btn.textContent = 'delete';
+  disarmDelete();
   state.items = state.items.filter((r) => r.id !== currentItemId);
   currentItemId = null;
   closePdf();
@@ -3532,25 +3566,28 @@ async function mountCustomBackground() {
 
 // ---- theme picker (cream vs mono — abstract minimal black & white) ----
 function themeChoice() {
-  return localStorage.getItem(LS_THEME) === 'cream' ? 'cream' : 'mono';
+  const saved = localStorage.getItem(LS_THEME);
+  return saved === 'cream' || saved === 'dark' ? saved : 'mono';
 }
 
 function applyTheme(theme) {
-  const mono = theme === 'mono';
+  const mono = theme !== 'cream'; // dark is mono with the ink and paper swapped
   // Mirror the theme on html too: Chromium may attach the viewport scrollbar
   // to html rather than body, so styling body alone leaves that edge mauve.
   document.body.classList.toggle('theme-mono', mono);
   document.documentElement.classList.toggle('theme-mono', mono);
+  document.documentElement.classList.toggle('dark', theme === 'dark');
   refreshPrints();
   bgCtrl?.refresh?.();
+  sky?.refresh();
 }
 
 function setTheme(theme) {
-  const choice = theme === 'cream' ? 'cream' : 'mono';
+  const choice = theme === 'cream' || theme === 'dark' ? theme : 'mono';
   try { localStorage.setItem(LS_THEME, choice); } catch {}
   applyTheme(choice);
   renderThemePills();
-  toast(choice === 'mono' ? 'theme: mono' : 'theme: cream');
+  toast('theme: ' + choice);
 }
 
 function renderThemePills() {
@@ -3716,7 +3753,7 @@ function paletteActionList() {
     { id: 'search', label: 'search files', hint: 'Ctrl+K', run: focusSearch },
     { id: 'write', label: "write today's journal entry", hint: 'Ctrl+N', run: focusJournalEntry },
     { id: 'settings', label: 'settings', hint: 'Ctrl+,', run: openSettings },
-    { id: 'theme', label: 'toggle theme (cream / mono)', hint: 'theme', run: () => setTheme(themeChoice() === 'mono' ? 'cream' : 'mono') },
+    { id: 'theme', label: 'next theme (mono / dark / cream)', hint: 'theme', run: () => setTheme({ mono: 'dark', dark: 'cream', cream: 'mono' }[themeChoice()]) },
     { id: 'help', label: 'keyboard shortcuts', hint: 'Ctrl+/', run: showHelp },
     { id: 'lock', label: 'lock vault', hint: 'Ctrl+L', run: () => runAction('lock') },
   ];
@@ -3836,7 +3873,6 @@ function wire() {
   });
   $('asciiScene').addEventListener('change', (event) => selectAsciiScene(event.target.value));
   observePrint($('emptyPrint'), 0);
-  observePrint($('viewerPrint'), 2);
   $('browseFiles').addEventListener('click', () => runAction('add-files'));
   $('fileType').addEventListener('change', renderGrid);
   $('fileSort').addEventListener('change', renderGrid);
@@ -4136,70 +4172,9 @@ function wire() {
   $('itemBackBtn').addEventListener('click', closeItemOverlay);
   $('itemDeleteBtn').addEventListener('click', handleDelete);
   $('itemExportBtn').addEventListener('click', handleExport);
-  $('pdfPrev').addEventListener('click', () => pdfGo(-1));
-  $('pdfNext').addEventListener('click', () => pdfGo(1));
-  $('pdfZoomOut').addEventListener('click', () => pdfZoom(-1));
-  $('pdfZoomIn').addEventListener('click', () => pdfZoom(1));
-
-// ---- immersive viewer wiring ----
-  $('viewerPrevBtn').addEventListener('click', () => viewerNav(-1));
-  $('viewerNextBtn').addEventListener('click', () => viewerNav(1));
-  $('viewerFullscreenBtn').addEventListener('click', toggleFullscreen);
-  const v = $('itemVideo');
-  v.addEventListener('play', () => setHidden('viewerPlay', true));
-  v.addEventListener('pause', () => {
-    if (viewerOpen() && currentItemKind === 'video') setHidden('viewerPlay', false);
-  });
-  $('viewerPlay').addEventListener('click', () => {
-    const vid = $('itemVideo');
-    if (vid.paused) vid.play().catch(() => { }); else vid.pause();
-  });
-  const stage = $('viewerStage');
-  stage.addEventListener('wheel', (e) => {
-    if (!viewerOpen() || $('itemImg').classList.contains('hidden')) return;
-    e.preventDefault();
-    const img = $('itemImg');
-    const r = img.getBoundingClientRect();
-    const ox = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100));
-    const oy = Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100));
-    setViewerZoom(viewerZoom * (e.deltaY < 0 ? 1.25 : 0.8), ox, oy);
-  }, { passive: false });
-  stage.addEventListener('click', (e) => {
-    // clicking the letterbox around the media toggles the chrome
-    if (e.target !== stage || !viewerOpen()) return;
-    if (chromeHidden) pokeChrome(); else setChromeHidden(true);
-  });
-  const viewImg = $('itemImg');
-  viewImg.addEventListener('pointerdown', (e) => {
-    if (viewerZoom <= 1) return;
-    viewerZoomDrag = { x: e.clientX, y: e.clientY, px: viewerPanX, py: viewerPanY };
-    viewImg.setPointerCapture(e.pointerId);
-    viewImg.classList.add('dragging');
-  });
-  viewImg.addEventListener('pointermove', (e) => {
-    if (!viewerZoomDrag) return;
-    viewerPanX = viewerZoomDrag.px + (e.clientX - viewerZoomDrag.x);
-    viewerPanY = viewerZoomDrag.py + (e.clientY - viewerZoomDrag.y);
-    viewImg.style.transform = `translate(${viewerPanX}px, ${viewerPanY}px) scale(${viewerZoom})`;
-  });
-  viewImg.addEventListener('pointerup', () => {
-    viewerZoomDrag = null;
-    viewImg.classList.remove('dragging');
-  });
-  viewImg.addEventListener('dblclick', (e) => {
-    if (viewerZoom > 1) {
-      resetViewerZoom();
-    } else {
-      const r = viewImg.getBoundingClientRect();
-      const ox = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100));
-      const oy = Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100));
-      setViewerZoom(2, ox, oy);
-    }
-  });
-  $('itemOverlay').addEventListener('pointermove', pokeChrome);
-  $('itemOverlay').addEventListener('pointerleave', () => {
-    if (viewerOpen()) setChromeHidden(true);
-  });
+  wireViewer();
+  sky = createSky($('sky'), { strength: 0.6, still: () => reducedMotion() || viewerOpen() || state.galleryMode });
+  sky.setActive(false);
 
   $('changeForm').addEventListener('submit', handleChangePass);
   $('rotateForm').addEventListener('submit', handleRotate);
@@ -4398,6 +4373,7 @@ function wire() {
         cycleTabs(e.shiftKey ? -1 : 1);
         return;
       }
+      if (viewerOpen() && (e.key === 'Tab' || ['1', '2', '3', 'k', 'f', 'g', 'i', 'n', ','].includes(k))) closeItemOverlay();
       if (k === '1') { e.preventDefault(); showVaultTab(); return; }
       if (k === '2') { e.preventDefault(); showJournalTab(); return; }
       if (k === '3') { e.preventDefault(); showSecretsTab(); return; }
@@ -4426,15 +4402,10 @@ function wire() {
         if (state.journalTab) { e.preventDefault(); handleJournalExport(); return; }
       }
       if (k === '/' || k === '?') { e.preventDefault(); showHelp(); return; }
-      // viewer photo zoom: Ctrl+= / Ctrl+- / Ctrl+0 (also plain +/- when viewer open, handled below)
-      if (e.key === '=' || e.key === '+' || k === '=' || k === '+') {
-        if (viewerOpen() && !$('itemImg').classList.contains('hidden')) { e.preventDefault(); setViewerZoom(viewerZoom * 1.25, 50, 50); return; }
-      }
-      if (e.key === '-' || e.key === '_' || k === '-') {
-        if (viewerOpen() && !$('itemImg').classList.contains('hidden')) { e.preventDefault(); setViewerZoom(viewerZoom * 0.8, 50, 50); return; }
-      }
-      if (e.key === '0' || k === '0') {
-        if (viewerOpen() && !$('itemImg').classList.contains('hidden')) { e.preventDefault(); resetViewerZoom(); return; }
+      if (viewerOpen() && ['=', '+', '-', '_', '0'].includes(e.key)) {
+        e.preventDefault();
+        viewerZoomBy(e.key === '0' ? 0 : e.key === '-' || e.key === '_' ? -1 : 1);
+        return;
       }
       // Ctrl+PageUp/PageDown — journal year nav
       if (e.key === 'PageUp') {
@@ -4493,7 +4464,7 @@ function wire() {
 
     // ---- no-input shortcuts (let typing through) ----
     const tag = (e.target.tagName || '').toLowerCase();
-    const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
+    const typing = (tag === 'input' && e.target.type !== 'range') || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
     if (typing) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         if (e.target.id === 'journalEntry') {
@@ -4510,18 +4481,7 @@ function wire() {
 
     // viewer open — arrow nav, f, zoom, space, delete (typing already returned)
     if (viewerOpen()) {
-      if (e.target.tagName === 'VIDEO') return; // native controls own the arrows while focused
-      if (e.key === 'ArrowLeft') { e.preventDefault(); viewerNav(-1); return; }
-      if (e.key === 'ArrowRight') { e.preventDefault(); viewerNav(1); return; }
-      if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFullscreen(); return; }
-      if (e.key === '+' || e.key === '=' ) { e.preventDefault(); setViewerZoom(viewerZoom * 1.25, 50, 50); return; }
-      if (e.key === '-' || e.key === '_' ) { e.preventDefault(); setViewerZoom(viewerZoom * 0.8, 50, 50); return; }
-      if (e.key === '0') { e.preventDefault(); resetViewerZoom(); return; }
-      if (e.key === ' ') { // Space play/pause video
-        const vid = $('itemVideo');
-        if (currentItemKind === 'video' && vid && !vid.classList.contains('hidden')) { e.preventDefault(); if (vid.paused) vid.play().catch(()=>{}); else vid.pause(); return; }
-      }
-      if (e.key === 'Delete') { e.preventDefault(); handleDelete(); return; }
+      if (viewerKey(e)) e.preventDefault();
       return;
     }
 

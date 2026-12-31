@@ -8,6 +8,7 @@ const START = 14; // seconds in: a well-composed still for reduced motion
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const PALETTES = {
   mono: { light: rgb('#7a7a7a'), dark: rgb('#0c0c0c'), accent: rgb('#3a3a3a') },
+  dark: { light: rgb('#8a8a8a'), dark: rgb('#fafafa'), accent: rgb('#cfcfcf') },
   cream: { light: rgb('#a98797'), dark: rgb('#2f2033'), accent: rgb('#c23f2b') },
 };
 
@@ -46,7 +47,8 @@ function paint(entry) {
   const cellW = Math.max(3, Math.round(cellH * .56));
   // Full-page prints keep their subject clear of the form on the left.
   const shift = entry.page && width > 850 && height > 550 ? width / height * .2 : 0;
-  const palette = document.body.classList.contains('theme-mono') ? PALETTES.mono : PALETTES.cream;
+  const palette = canvas.closest('.dark') ? PALETTES.dark
+    : document.body.classList.contains('theme-mono') ? PALETTES.mono : PALETTES.cream;
   entry.pending = !film.render({ scene: entry.scene, time: entry.time, w, h, cellW, cellH, shift, palette });
   if (entry.pending) return;
   if (canvas.width !== w) canvas.width = w;
