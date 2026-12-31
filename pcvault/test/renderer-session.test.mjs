@@ -6,7 +6,10 @@ import { createSaveWriter } from '../src/save-writer.mjs';
 import { createThumbnailQueue } from '../src/thumbnail-queue.mjs';
 import { readRecordBytes, checkIndexedIntegrity } from '../src/record-access.mjs';
 import { verifyRecordInWorker } from '../src/integrity-client.mjs';
-import { MAX_VAULT_BYTES, WARN_VAULT_BYTES, vaultByteLength, importFits } from '../src/vault-limits.mjs';
+import {
+  MAX_VAULT_BYTES, WARN_VAULT_BYTES, INDEXED_MAX_VAULT_BYTES, INDEXED_WARN_VAULT_BYTES,
+  vaultByteLength, recordByteLength, importFits,
+} from '../src/vault-limits.mjs';
 
 // Evaluate the entire renderer without booting Electron. Only imports and the
 // boot entry point are replaced; tests exercise the real async UI functions.
@@ -43,7 +46,8 @@ function harness(overrides = {}) {
     createThumbnailQueue,
     readRecordBytes, checkIndexedIntegrity,
     verifyRecordInWorker,
-    MAX_VAULT_BYTES, WARN_VAULT_BYTES, vaultByteLength, importFits,
+    MAX_VAULT_BYTES, WARN_VAULT_BYTES, INDEXED_MAX_VAULT_BYTES, INDEXED_WARN_VAULT_BYTES,
+    vaultByteLength, recordByteLength, importFits,
     unwrapItemKey: async () => ({}), decText: async () => 'private.txt',
     decBytes: async () => new TextEncoder().encode('PRIVATE'),
     vaultWipeRaw: (bytes) => bytes?.fill(0), emptyYear: (year) => ({ year, days: {} }),
@@ -472,4 +476,37 @@ test('large video tiles never trigger automatic full-record preview decrypts', (
   assert.equal(h.canAutoThumbnail({ kind: 'video', photoLen: 1024 }), true);
   assert.equal(h.canAutoThumbnail({ kind: 'video', photoLen: 264 * 1024 ** 2 }), false);
   assert.equal(h.canAutoThumbnail({ kind: 'doc', photoLen: 1024 }), false);
+});
+
+test('indexed sessions accept vaults past the legacy ceiling but still have one', async () => {
+  let reads = 0;
+  const h = harness();
+  vm.runInContext(`toast = () => {}; renderGrid = () => {}; saveVault = async () => {};
+    encryptFile = async () => ({ id: 'new' + state.items.length, kind: 'doc' });`, h.context);
+  h.state.storeToken = 'disk';
+  const file = { name: 'a.bin', type: 'application/pdf', size: 1, arrayBuffer: async () => { reads++; return new ArrayBuffer(1); } };
+  h.state.items = [{ id: 'big', kind: 'video', photoLen: MAX_VAULT_BYTES }];
+  await h.handleFiles([file]);
+  assert.equal(h.state.items.length, 2);
+  h.state.items = [{ id: 'big', kind: 'video', photoLen: INDEXED_MAX_VAULT_BYTES }];
+  await h.handleFiles([file]);
+  assert.equal(h.state.items.length, 1);
+  assert.equal(reads, 1);
+});
+
+test('a large selection is read one file at a time and saved along the way', async () => {
+  const events = [];
+  const h = harness();
+  h.context.log = (event) => events.push(event);
+  vm.runInContext(`toast = () => {}; renderGrid = () => {}; saveVault = async () => log('save');
+    encryptFile = async (kind, mime, name) => { log('encrypt ' + name); return { id: name, kind }; };`, h.context);
+  h.state.storeToken = 'disk';
+  const source = (name) => async () => {
+    events.push('read ' + name);
+    return { name, type: 'application/pdf', size: 200 * 1024 ** 2, arrayBuffer: async () => new ArrayBuffer(1) };
+  };
+  const broken = async () => { throw new Error('gone'); };
+  await h.handleFiles([source('a'), broken, source('b'), source('c')], ['a', 'x', 'b', 'c']);
+  assert.deepEqual(events, ['read a', 'encrypt a', 'read b', 'encrypt b', 'save', 'read c', 'encrypt c', 'save']);
+  assert.deepEqual(Array.from(h.state.pendingOriginals, (f) => [f.id, f.path]), [['a', 'a'], ['b', 'b'], ['c', 'c']]);
 });
