@@ -6,7 +6,7 @@ Offline zero-knowledge vault. Electron plus Tauri shells share `src/`. No networ
 
 - `npm start` in `pcvault/` — the app. Quit fully between CSS edits (tray quit; `Ctrl+R` keeps stale CSS).
 - `node --check <file>` after every JS edit. Blank window plus no login equals parse failure until proven otherwise.
-- `npm test` — must stay at **141 passing** (41 legacy: 18 crypto, 9 container, 14 journal; 100 `node:test` checks).
+- `npm test` — must stay at **152 passing** (41 legacy: 18 crypto, 9 container, 14 journal; 111 `node:test` checks).
 - GitHub Actions runs the same suite on Windows (`.github/workflows/test.yml`).
 - Manual Electron checks: `node test/perf-large-vault.mjs 64 --smoke` (generated vault, real app), `node test/perf-large-vault.mjs 256` (perf) and `node test/bench-store.mjs 1700` (save speed, no Electron). None run in `npm test`.
 
