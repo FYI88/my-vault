@@ -371,3 +371,12 @@ Append-friendly container v2, so saves stop rewriting the whole file (format cha
 - A shared frame loop pauses when the document is hidden or reduced motion applies. Hidden canvases leave the loop. Switching to custom media destroys the previous canvas controller.
 - Verified 113 tests and checked scene motion, persistence, reduced motion, settings selection and the original particles option in an isolated Electron window. Built the portable Windows executable under `pcvault/dist/animated-showcase`.
 
+## 33. In-place saves and larger vaults (2026-12-31, local/uncommitted)
+
+- `vault-store.js` saves vaults over 1 MiB in place: new records are appended, and a removed record's space is overwritten by padding the next record's JSON with spaces. CVLT v1, `container.mjs` and `vault-crypto.mjs` are unchanged; the existing parser reads the result.
+- New `vault-journal.js` (packaged) flushes the old bytes to `<vault>-journal` first. An interrupted save is undone at the next open. Payload anchors stop a leftover journal from being applied to a replaced vault.
+- Full atomic rewrites remain for reorders, holes over 4 MiB, slack over 16 MiB or 1/8 of the file, and replaced tails over 8 MiB.
+- Backups run through the store queue. Electron now allows a single running instance.
+- Indexed sessions import up to 20 GiB (was 1.9). Dialog imports read one file at a time and save every 256 MiB.
+- Measured on synthetic 1700 MiB vaults: small saves 12-15 s before, 13-20 ms after. Electron unlock at 1024 MiB: 6.8 s before, 2.1 s after (single runs). `64 --smoke` and `32 --tamper` pass. 139 tests pass, including a simulated crash at every disk operation.
+- Not verified: Tauri (no Rust toolchain here; it still rewrites the whole file and does not know about the journal), real vaults, real power loss, and vaults above 5 GiB.

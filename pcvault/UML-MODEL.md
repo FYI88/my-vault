@@ -181,7 +181,7 @@ The renderer runs all cryptography through WebCrypto. The shell moves bytes to a
 | C-07 | Photos are re-encoded through canvas before encryption. | `stripExif` in `renderer.js` |
 | C-08 | Videos and documents are stored byte-for-byte. | `handleFiles` in `renderer.js` |
 | C-09 | One encrypted file holds the whole vault. | `container.mjs`, README |
-| C-10 | Vault file reader limit is 2 GiB; vault hard limit is 1.9 GiB. | `vault-limits.mjs`, `main.js` |
+| C-10 | Vault file reader limit is 2 GiB; vault hard limit is 20 GiB for indexed sessions and 1.9 GiB otherwise. | `vault-limits.mjs`, `main.js` |
 | C-11 | Maximum 100,000 records. | `container.mjs`, `vault-store.js` |
 | C-12 | No new dependencies for the renderer; pdf.js is vendored. | `AGENTS.md`, `src/vendor/pdfjs/` |
 
@@ -331,7 +331,7 @@ The renderer runs all cryptography through WebCrypto. The shell moves bytes to a
 | `FR-SEC-08` | Tamper detection | P0 | Deterministic round-robin sample of 3 records; full payload + name; cursor advances; tamper keeps vault locked. | `tamperSample`, `checkIndexedIntegrity` |
 | `FR-SEC-09` | Wipe plaintext on lock | P0 | Keys, caches, object URLs, DOM plaintext, clipboard secret, pending originals. | `lock()` |
 | `FR-SEC-10` | Trusted paths | P0 | Every renderer-supplied path must be dialog-minted or derived; otherwise `forbidden path`. | `main.js` path checks |
-| `FR-SEC-11` | Size and record limits | P0 | 100k records; 8 MiB JSON; 128 MiB index; 1.9 GiB vault; 2 GiB reader. | `container.mjs`, `vault-store.js`, `vault-limits.mjs` |
+| `FR-SEC-11` | Size and record limits | P0 | 100k records; 8 MiB JSON; 128 MiB index; 20 GiB indexed vault, 1.9 GiB otherwise; 2 GiB reader. | `container.mjs`, `vault-store.js`, `vault-limits.mjs` |
 | `FR-SEC-12` | Strict CSP and no network | P0 | No `eval`, no inline handlers, no CDN, no remote fetch; `app://` secure context. | `main.js`, `server.mjs`, `tauri.conf.json` |
 | `FR-SEC-13` | Atomic writes | P0 | Temp file + rename; cleanup on failure; fingerprint check before commit. | `vault-store.js`, `vault-header.js`, `vault:writeFileAtomic` |
 | `FR-SEC-14` | Clipboard expiry | P0 | 30 s; lock/quit; digest match; retry; never erase newer text. | `main.js` clipboard block |
@@ -3103,7 +3103,7 @@ Constraint: B never finishes before A. A failure in A is reported to A’s calle
 | after batch | `Save` | one vault save |
 | after save | `Verify` | optional originals path |
 
-Constraint: a single file > 2 GiB is skipped before reading. The vault hard limit is 1.9 GiB. A multi-GB import can spike memory; the guard exists to avoid an OOM crash mid-batch.
+Constraint: a single file > 2 GiB is skipped before reading. The vault hard limit is 20 GiB for indexed sessions and 1.9 GiB otherwise. A multi-GB import can spike memory; the guard exists to avoid an OOM crash mid-batch.
 
 ### 18.10 `TD-10` PDF render
 
