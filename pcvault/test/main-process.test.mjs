@@ -29,6 +29,9 @@ function harness() {
       showSaveDialog: async () => ({ filePath: 'export.bin' }) },
   };
   let fileSize = 1;
+  let pendingJournal = false;
+  const revealed = [];
+  electron.shell = { showItemInFolder: (p) => revealed.push(p) };
   let reads = 0;
   let lastRead;
   let lastWrite;
@@ -43,11 +46,14 @@ function harness() {
     writeFile: async (p, bytes) => { lastWrite = bytes; },
   }, readFileSync: () => settings, writeFileSync: (p, value) => { settings = value; } };
   const modules = { electron, fs, path, crypto, url,
+    './vault-safety': { freeSpace: async (p) => ({ free: 5, drive: p }), findLeftovers: async () => [{ name: 'old.cvault.tmp-1', size: 1, modified: 0 }],
+      isSameFile: async (a, b) => a === b, hasPendingJournal: async () => pendingJournal },
     './vault-header': { writeManifestAtomic: async () => {} },
     './vault-store': { createVaultStore: () => ({ path: (token) => {
       if (token !== 'valid') throw new Error('invalid vault session');
       return 'old.cvault';
     }, open: async () => ({ token: 'valid', items: [], manifest: {} }),
+    exclusive: async (operation) => operation(),
     read: async () => new Uint8Array([1]), save: async () => ({ byteLength: 10 }) }) } };
   vm.runInNewContext(source + '\nloadVaultPath(); loadBgPath();', {
     require: (name) => modules[name], __dirname: '.', process, Buffer,
@@ -61,6 +67,8 @@ function harness() {
     settings: () => JSON.parse(settings),
     setFileSize: (size) => { fileSize = size; },
     reads: () => reads,
+    revealed,
+    setPendingJournal: (value) => { pendingJournal = value; },
     lastRead: () => lastRead,
     lastWrite: () => lastWrite,
     formats,
@@ -154,4 +162,25 @@ test('indexed IPC authorizes only the selected vault and its active session', as
   await h.invoke('vault:pickVaultFile');
   await assert.rejects(h.invoke('vault:readRecordChunk', 'valid', 'doc', 0, 1), /forbidden/);
   await assert.rejects(h.invoke('vault:saveIndexed', 'valid', {}, []), /forbidden/);
+});
+
+test('picking a backup to check never changes which vault is open', async () => {
+  const h = harness();
+  const picked = await h.invoke('backup:pick');
+  assert.equal(picked.name, 'new.cvault');
+  assert.equal(picked.token, 'valid');
+  assert.equal(h.settings().vaultPath, 'old.cvault');
+  assert.equal(await h.invoke('vault:getLastPath'), 'old.cvault');
+  h.setPendingJournal(true);
+  assert.equal((await h.invoke('backup:pick')).error, 'journal');
+  await h.invoke('vault:pickVaultFile');
+  assert.equal((await h.invoke('backup:pick')).error, 'active');
+});
+
+test('only a real leftover can be shown in its folder', async () => {
+  const h = harness();
+  await assert.rejects(h.invoke('vault:revealLeftover', '..\\secret.txt'), /forbidden/);
+  assert.equal(h.revealed.length, 0);
+  await h.invoke('vault:revealLeftover', 'old.cvault.tmp-1');
+  assert.deepEqual(h.revealed, ['old.cvault.tmp-1']);
 });

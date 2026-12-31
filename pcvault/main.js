@@ -4,7 +4,9 @@ const { app, BrowserWindow, dialog, ipcMain, shell, protocol, net, clipboard } =
 const { createHash } = require('crypto');
 const { writeManifestAtomic } = require('./vault-header');
 const { createVaultStore } = require('./vault-store');
+const { freeSpace, findLeftovers, isSameFile, hasPendingJournal } = require('./vault-safety');
 const vaultStore = createVaultStore();
+const backupStore = createVaultStore(); // a backup being checked, never the open vault
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -392,6 +394,38 @@ ipcMain.handle('vault:copyFile', async (_e, src, dst) => {
   });
   return true;
 });
+
+// ---- backup check, disk space, leftovers (all read-only) ----
+ipcMain.handle('backup:pick', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Choose a backup to check',
+    properties: ['openFile'],
+    filters: [{ name: 'My Vault file', extensions: ['cvault'] }],
+  });
+  if (r.canceled || !r.filePaths.length) return null;
+  const file = r.filePaths[0];
+  if (await isSameFile(file, vaultPath)) return { error: 'active' };
+  try {
+    if (await hasPendingJournal(file)) return { error: 'journal' };
+    return { name: path.basename(file), ...(await backupStore.open(file)) };
+  } catch (e) {
+    return { error: 'invalid' };
+  }
+});
+// The token only ever names the file picked in the dialog above.
+ipcMain.handle('backup:readChunk', (_e, token, id, offset, length) => backupStore.read(token, id, offset, length));
+
+ipcMain.handle('vault:space', async () => {
+  try { return vaultPath ? await freeSpace(vaultPath) : null; } catch (e) { return null; }
+});
+// Between saves only: a save in progress owns a temporary copy of its own.
+const leftovers = () => vaultStore.exclusive(() => (vaultPath ? findLeftovers(vaultPath) : []));
+ipcMain.handle('vault:leftovers', leftovers);
+ipcMain.handle('vault:revealLeftover', async (_e, name) => {
+  if (!(await leftovers()).some((f) => f.name === name)) throw new Error('forbidden path');
+  shell.showItemInFolder(path.join(path.dirname(vaultPath), name));
+});
+ipcMain.handle('app:version', () => app.getVersion());
 
 ipcMain.handle('vault:reveal', (_e, filePath) => {
   if (!samePath(filePath, vaultPath)) return;

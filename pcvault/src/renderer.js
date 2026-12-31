@@ -14,8 +14,10 @@ import { readRecordBytes, checkIndexedIntegrity } from './record-access.mjs';
 import { verifyRecordInWorker } from './integrity-client.mjs';
 import {
   MAX_VAULT_BYTES, WARN_VAULT_BYTES, INDEXED_MAX_VAULT_BYTES, INDEXED_WARN_VAULT_BYTES,
-  vaultByteLength, recordByteLength, importFits,
+  vaultByteLength, recordByteLength, importFits, importSpace,
 } from './vault-limits.mjs';
+import { createNotice } from './notice.mjs';
+import { openBackupKey, checkBackupItems, describeBackup } from './backup-check.mjs';
 import { initWormhole } from './wormhole.mjs';
 import { ASCII_SCENES, configureAsciiMotion, initAscii, observePrint, refreshPrints } from './ascii.mjs';
 import { initParticles } from './particles.mjs';
@@ -40,6 +42,7 @@ const LS_GALLERY = 'pcvault.galleryStyle'; // legacy machine-local fallback — 
 const LS_ORIGINALS = 'pcvault.originals'; // 'keep' (default) or 'delete' — offer to delete originals after verified import
 const LS_MOTION = 'pcvault.motion'; // 'system' (default) follows the OS, or 'full' / 'reduced'
 const LS_SECGROUPS = 'pcvault.secGroups'; // JSON { look, protect, vault } — collapsed settings groups
+const LS_LEFTOVERS = 'pcvault.leftovers'; // JSON list of leftover saves the user asked not to hear about again
 const LS_SHIELD = 'pcvault.shield'; // 'on' blinds capture tools, anything else (default) leaves them working
 const IDLE_OPTIONS = [0, 1, 5, 15];
 
@@ -200,6 +203,7 @@ function toggleFullscreen() {
 }
 
 // ---- auth-screen particle background (welcome/create/locked/seed) ----
+let notice = null; // the modal for import results, disk space and leftover saves
 let sky = null; // stars behind the unlocked vault
 let bgCtrl = null; // background controller — wormhole or particles, per settings
 const AUTH_SCREENS = new Set(['welcome', 'create', 'locked', 'seed', 'settings']);
@@ -777,6 +781,92 @@ async function enterWithDek(dek, session = state.sessionId, stage = async () => 
   renderGrid();
   await show('unlocked');
   resetIdle();
+  tellAboutLeftovers().catch(() => {}); // never in the way of opening the vault
+}
+
+// A save that never finished leaves its copy beside the vault. It may hold items
+// the vault does not, so say so instead of letting it sit there unnoticed.
+async function tellAboutLeftovers() {
+  const session = state.sessionId;
+  if (!notice || !window.vaultAPI?.leftovers) return;
+  let muted = [];
+  try { muted = JSON.parse(localStorage.getItem(LS_LEFTOVERS) || '[]'); } catch {}
+  const found = (await window.vaultAPI.leftovers()).filter((f) => !muted.includes(f.name));
+  if (!found.length || !sessionActive(session) || notice.open) return;
+  const pick = await notice.show({
+    title: 'a save never finished',
+    lines: ['Vault found an unfinished copy next to your vault. it may hold items your vault is missing, so don\'t delete it until you\'ve checked that everything is here.'],
+    groups: [{ label: found.length === 1 ? 'leftover file' : 'leftover files',
+      rows: found.map((f) => ({ name: f.name, note: `${fmtSize(f.size)}, ${new Date(f.modified).toLocaleDateString()}` })) }],
+    actions: [{ label: 'show in folder', value: 'reveal' }, { label: 'remind me next time', quiet: true },
+      { label: 'don\'t tell me again', value: 'mute', quiet: true }],
+  });
+  if (pick === 'reveal') await window.vaultAPI.revealLeftover(found[0].name);
+  if (pick === 'mute') localStorage.setItem(LS_LEFTOVERS, JSON.stringify([...muted, ...found.map((f) => f.name)].slice(-50)));
+}
+
+// ---- check a backup (Settings) ----
+let backup = null; // { name, manifest, items, token } picked for a check
+let backupAbort = null;
+function resetBackupCheck() {
+  backupAbort?.abort();
+  backupAbort = null;
+  backup = null;
+  $('backupCheckPass').value = '';
+  setOk('backupCheckOk', '');
+  setErr('backupCheckErr', '');
+  setBusy($('backupCheckBtn'), false);
+  setHidden('backupCheckForm', true);
+}
+async function pickBackup() {
+  const session = state.sessionId;
+  resetBackupCheck();
+  const picked = await window.vaultAPI.pickBackup();
+  if (!picked || !sessionActive(session)) return;
+  if (picked.error) {
+    setErr('backupCheckErr', picked.error === 'active' ? 'that is the vault you have open. choose a backup copy.'
+      : picked.error === 'journal' ? 'this copy was made in the middle of a save. open it once in Vault to repair it, then check it again.'
+      : 'this file can\'t be opened. it is damaged, cut off or not a vault. make a new backup.');
+    return;
+  }
+  backup = picked;
+  $('backupCheckName').textContent = picked.name;
+  setHidden('backupCheckForm', false);
+  $('backupCheckPass').focus();
+}
+async function handleBackupCheck(e) {
+  e.preventDefault();
+  if (!backup || backupAbort) return;
+  const { manifest, items, token } = backup;
+  const run = new AbortController();
+  backupAbort = run;
+  const session = state.sessionId;
+  const valid = () => backupAbort === run && sessionActive(session);
+  setErr('backupCheckErr', '');
+  setBusy($('backupCheckBtn'), true);
+  setOk('backupCheckOk', 'checking the passphrase…');
+  try {
+    const raw = await openBackupKey(manifest, $('backupCheckPass').value, { unlockWithPass, unlockWithSeed });
+    if (!valid()) { if (raw) vaultWipeRaw(raw); return; }
+    if (!raw) {
+      setOk('backupCheckOk', '');
+      setErr('backupCheckErr', 'that doesn\'t open this backup. a copy made before you changed your passphrase still uses the old one.');
+      $('backupCheckPass').select();
+      return;
+    }
+    const dek = await vaultImportAESKey(raw);
+    vaultWipeRaw(raw);
+    const result = await checkBackupItems(items,
+      (rec) => verifyRecordInWorker(dek, rec, (offset, length) => window.vaultAPI.readBackupChunk(token, rec.id, offset, length), valid, run.signal),
+      valid, (done, total) => setOk('backupCheckOk', `checking item ${done + 1} of ${total}…`));
+    if (!result) return;
+    resetBackupCheck();
+    (result.failed ? setErr : setOk)(result.failed ? 'backupCheckErr' : 'backupCheckOk', describeBackup(result));
+  } catch {
+    if (valid()) { setOk('backupCheckOk', ''); setErr('backupCheckErr', 'the check couldn\'t finish. try again.'); }
+  } finally {
+    if (backupAbort === run) { backupAbort = null; setBusy($('backupCheckBtn'), false); }
+  }
 }
 
 let authBusy = false;
@@ -883,6 +973,8 @@ async function handleSeedRecovery(e) {
 function lock() {
   hideHelp();
   closePalette(false);
+  notice?.close(); // it may be showing file names
+  resetBackupCheck();
   setDropOverlay(false);
   dragDepth = 0;
   if (integrityAbort) { integrityAbort.abort(); integrityAbort = null; }
@@ -1115,116 +1207,152 @@ async function addFilesViaDialog() {
   if (!paths || !paths.length) return;
   const files = [];
   const srcPaths = [];
-  let unreadable = 0;
-  let refused = 0;
+  const refused = [];
   let projected = vaultByteLength(state.manifest, state.items);
   for (const p of paths) {
+    const name = String(p).split(/[\\/]/).pop() || String(p);
+    // Without a size the import cannot be checked safely first (older bridges).
+    if (!window.vaultAPI.importFileSize) { refused.push(importResult(name, 'skipped', IMPORT_REASON.unchecked)); continue; }
     try {
-      const name = String(p).split(/[\\/]/).pop() || String(p);
-      if (!window.vaultAPI.importFileSize) {
-        refused++;
-        continue; // cannot safely preflight an older bridge
-      }
       const size = await window.vaultAPI.importFileSize(p);
-      if (!importFits(projected, size, name, vaultCapacity())) { refused++; continue; }
+      if (size > MAX_IMPORT_BYTES) { refused.push(importResult(name, 'skipped', IMPORT_REASON.tooBig)); continue; }
+      if (!importFits(projected, size, name, vaultCapacity())) { refused.push(importResult(name, 'skipped', IMPORT_REASON.vaultFull)); continue; }
       // Read each file only when its turn comes; handleFiles re-checks the real size.
-      files.push(async () => new File([await window.vaultAPI.readFile(p)], name, { type: mimeFromName(name) }));
+      const read = async () => new File([await window.vaultAPI.readFile(p)], name, { type: mimeFromName(name) });
+      files.push(Object.assign(read, { fileName: name, fileSize: size }));
       srcPaths.push(p);
       projected += size + new TextEncoder().encode(name).length * 4 + 4096;
     } catch {
-      unreadable++;
+      refused.push(importResult(name, 'failed', IMPORT_REASON.unreadable));
     }
   }
-  if (!files.length) {
-    if (refused) toast('import refused: vault size limit or import size check unavailable. originals kept.');
-    else if (unreadable) toast("couldn't read those files");
-    return;
-  }
-  await handleFiles(files, srcPaths);
-  if (unreadable) toast(`${unreadable} couldn't be read`);
-  if (refused) toast(`${refused} skipped by the vault size guard. originals kept.`);
+  await handleFiles(files, srcPaths, refused);
 }
 
-async function handleFiles(files, srcPaths) {
+const IMPORT_REASON = {
+  tooBig: 'over the 2 GB limit for one file',
+  vaultFull: 'the vault is at its size limit',
+  unchecked: 'its size couldn\'t be checked',
+  unreadable: 'couldn\'t be read from disk',
+  image: 'a damaged image, or an image format Vault can\'t open',
+  unsaved: 'the vault couldn\'t be saved. check your disk space',
+};
+const importResult = (name, status, reason = '') => ({ name, status, reason });
+
+// False stops the import: there is no room for it, or the user said no.
+async function roomForImport(bytes) {
+  if (!notice || !window.vaultAPI?.vaultSpace || !bytes) return true;
+  const space = await window.vaultAPI.vaultSpace();
+  if (!space) return true; // some network drives don't say; the save itself still fails safely
+  const plan = importSpace(vaultByteLength(state.manifest, state.items), bytes, space.free);
+  if (!plan.ask) return true;
+  const free = `${fmtSize(space.free)} is free on ${space.drive.replace(/[\\/]$/, '')}.`;
+  if (!plan.fits) {
+    await notice.show({ title: 'not enough disk space',
+      lines: [`these files need about ${fmtSize(plan.needed)}, but only ${free}`, 'nothing was added. free up some space, or add fewer files.'] });
+    return false;
+  }
+  return await notice.show({ title: `add ${fmtSize(bytes)}?`,
+    lines: [`saving can use up to ${fmtSize(plan.peak)} of temporary space. ${free}`,
+      ...(plan.tight ? ['that may not be enough. if space runs out, your vault stays safe and you\'ll see which files weren\'t added.'] : [])],
+    actions: [{ label: 'add files', value: 'add' }, { label: 'cancel', quiet: true }] }) === 'add';
+}
+
+function showImportResults(results) {
+  const added = results.filter((r) => r.status === 'added');
+  const rest = results.filter((r) => r.status !== 'added');
+  const count = `${added.length} ${added.length === 1 ? 'file' : 'files'} added to the vault`;
+  if (!rest.length) { if (added.length) toast(count); return; }
+  if (!notice) { toast(`${count}, ${rest.length} not added`); return; }
+  const group = (label, status) => ({ label, rows: results.filter((r) => r.status === status).map((r) => ({ name: r.name, note: r.reason })) });
+  notice.show({
+    title: added.length ? `${added.length} added, ${rest.length} not added` : 'nothing was added',
+    lines: ['files that weren\'t added are still where you left them.'],
+    groups: [group('failed', 'failed'), group('skipped', 'skipped'), group('added', 'added')].filter((g) => g.rows.length),
+  });
+}
+
+async function handleFiles(files, srcPaths, refused = []) {
   const session = state.sessionId;
-  if (!state.unlocked || !files.length) return;
-  let added = 0;
-  let skipped = 0;    // could not be read
-  let skippedBig = 0; // over the size guard
-  let skippedCapacity = 0;
+  if (!state.unlocked || !(files.length || refused.length)) return;
+  const results = [...refused];
+  const incoming = files.reduce((sum, f) => { const n = f.fileSize ?? f.size ?? 0; return sum + (n > MAX_IMPORT_BYTES ? 0 : n); }, 0);
+  if (!(await roomForImport(incoming)) || !sessionActive(session)) return;
   let currentBytes = vaultByteLength(state.manifest, state.items);
   let unsavedBytes = 0;
+  let waiting = []; // encrypted but not on disk yet
   const imported = []; // { id, path, name } — source paths for the originals offer (dialog flow only)
-  let idx = 0;
+  // A file only counts as added once its save succeeds. If it fails, take the
+  // records back out so the grid never shows files the vault doesn't have.
+  const commit = async () => {
+    if (!waiting.length) return true;
+    const batch = waiting;
+    waiting = [];
+    unsavedBytes = 0;
+    try { await saveVault(); } catch {
+      const lost = new Set(batch.map((b) => b.id));
+      state.items = state.items.filter((r) => !lost.has(r.id));
+      for (const { id, result } of batch) {
+        state.newIds.delete(id);
+        state.nameCache.delete(id);
+        Object.assign(result, { status: 'failed', reason: IMPORT_REASON.unsaved });
+      }
+      return false;
+    }
+    for (const { id, path, name } of batch) if (path) imported.push({ id, path, name });
+    return true;
+  };
+  let saved = true;
+  let idx = -1;
   for (const entry of files) {
     if (!sessionActive(session)) return;
+    idx++;
     let file = entry;
+    const reject = (status, reason) => results.push(importResult(file.fileName || file.name || 'a file', status, reason));
+    if (!saved) { reject('failed', IMPORT_REASON.unsaved); continue; }
     if (typeof entry === 'function') {
-      try { file = await entry(); } catch { idx++; skipped++; continue; }
+      try { file = await entry(); } catch { reject('failed', IMPORT_REASON.unreadable); continue; }
       if (!sessionActive(session)) return;
     }
-    const srcPath = (srcPaths && srcPaths[idx]) || file.path;
-    idx++;
-    if (file.size > MAX_IMPORT_BYTES) {
-      skippedBig++;
-      continue;
-    }
-    if (!importFits(currentBytes, file.size, file.name, vaultCapacity())) { skippedCapacity++; continue; }
+    if (file.size > MAX_IMPORT_BYTES) { reject('skipped', IMPORT_REASON.tooBig); continue; }
+    if (!importFits(currentBytes, file.size, file.name, vaultCapacity())) { reject('skipped', IMPORT_REASON.vaultFull); continue; }
+    const mime = file.type || mimeFromName(file.name);
+    const image = mime.startsWith('image/');
     try {
-      const mime = file.type || mimeFromName(file.name);
-      if (mime.startsWith('image/')) {
-        // photos are EXIF-stripped (canvas re-encode) exactly like the phone vault
-        const stripped = await stripExif(file);
-        const bytes = new Uint8Array(await stripped.arrayBuffer());
-        const rec = await encryptFile('photo', 'image/jpeg', file.name, bytes);
-        if (!sessionActive(session)) return;
-        const nextBytes = currentBytes + recordByteLength(rec);
-        if (nextBytes > vaultCapacity()) { skippedCapacity++; continue; }
-        currentBytes = nextBytes;
-        state.items.push(rec); state.newIds.add(rec.id);
-        state.nameCache.set(rec.id, file.name);
-        if (srcPath) imported.push({ id: rec.id, path: srcPath, name: file.name });
-      } else {
-        // videos + docs keep their original bytes (no transcoding, no re-encode)
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const kind = mime.startsWith('video/') ? 'video' : 'doc';
-        const rec = await encryptFile(kind, mime, file.name, bytes);
-        if (!sessionActive(session)) return;
-        const nextBytes = currentBytes + recordByteLength(rec);
-        if (nextBytes > vaultCapacity()) { skippedCapacity++; continue; }
-        currentBytes = nextBytes;
-        state.items.push(rec); state.newIds.add(rec.id);
-        state.nameCache.set(rec.id, file.name);
-        if (srcPath) imported.push({ id: rec.id, path: srcPath, name: file.name });
-      }
-      added++;
+      // photos are EXIF-stripped (canvas re-encode) exactly like the phone vault;
+      // videos + docs keep their original bytes (no transcoding, no re-encode)
+      const source = image ? await stripExif(file) : file;
+      const bytes = new Uint8Array(await source.arrayBuffer());
+      const kind = image ? 'photo' : mime.startsWith('video/') ? 'video' : 'doc';
+      const rec = await encryptFile(kind, image ? 'image/jpeg' : mime, file.name, bytes);
+      if (!sessionActive(session)) return;
+      const nextBytes = currentBytes + recordByteLength(rec);
+      if (nextBytes > vaultCapacity()) { reject('skipped', IMPORT_REASON.vaultFull); continue; }
+      currentBytes = nextBytes;
+      state.items.push(rec); state.newIds.add(rec.id);
+      state.nameCache.set(rec.id, file.name);
+      const result = importResult(file.name, 'added');
+      results.push(result);
+      waiting.push({ id: rec.id, path: (srcPaths && srcPaths[idx]) || file.path, name: file.name, result });
     } catch (err) {
-      skipped++;
+      reject('failed', image ? IMPORT_REASON.image : IMPORT_REASON.unreadable);
       continue;
     }
     unsavedBytes += file.size;
     if (unsavedBytes >= IMPORT_FLUSH_BYTES) {
-      await saveVault();
+      saved = await commit();
       if (!sessionActive(session)) return;
-      unsavedBytes = 0;
     }
   }
-  if (added) {
-    await saveVault();
-    if (!sessionActive(session)) return;
-    renderGrid();
-    state.pendingOriginals.push(...imported);
-  }
-  const word = added === 1 ? 'file' : 'files';
-  const bits = [];
-  if (added) bits.push(`${added} ${word} added to the vault`);
-  if (skippedBig) bits.push(`${skippedBig} over 2 GB skipped`);
-  if (skippedCapacity) bits.push(`${skippedCapacity} skipped: vault size limit, originals kept`);
-  if (skipped) bits.push(`${skipped} couldn't be read`);
-  if (bits.length) toast(bits.join(', '));
+  await commit();
+  if (!sessionActive(session)) return;
+  if (results.some((r) => r.status === 'added')) renderGrid();
+  state.pendingOriginals.push(...imported);
   if (imported.length) {
     try { await maybeOfferOriginalsDelete(); } catch { /* offer is best-effort — imports already saved */ }
+    if (!sessionActive(session)) return;
   }
+  showImportResults(results);
 }
 
 // Re-read the vault file from disk and trial-decrypt every new record.
@@ -4304,6 +4432,14 @@ function wire() {
     }
   });
 
+  notice = createNotice($('notice'));
+  if (window.vaultAPI?.pickBackup) {
+    $('backupCheckPick').addEventListener('click', () => pickBackup().catch(() => setErr('backupCheckErr', 'the check couldn\'t start. try again.')));
+    $('backupCheckForm').addEventListener('submit', handleBackupCheck);
+    $('backupCheckStop').addEventListener('click', resetBackupCheck);
+  } else setHidden('backupCheckCard', true);
+  if (window.vaultAPI?.appVersion) window.vaultAPI.appVersion().then((v) => { $('appVersion').textContent = 'you have version ' + v; }, () => {});
+
   document.querySelectorAll('.vault-input[data-meter]').forEach((inp) => {
     inp.addEventListener('input', () => updateMeter(inp));
   });
@@ -4320,6 +4456,10 @@ function wire() {
       if (e.key === 'Tab') { e.preventDefault(); const input = $('paletteInput'); if (input && input.focus) input.focus(); return; }
       if (command && pk === 'p') { e.preventDefault(); closePalette(true); return; }
       if (command && pk === 'l') { e.preventDefault(); runAction('lock'); return; }
+      return;
+    }
+    if (notice?.open) { // the dialog owns the keyboard; locking still has to work
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') { e.preventDefault(); runAction('lock'); }
       return;
     }
     if (isHelpOpen()) {

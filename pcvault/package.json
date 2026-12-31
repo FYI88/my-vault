@@ -31,8 +31,9 @@
   "scripts": {
     "start": "electron .",
     "dev": "node server.mjs",
-    "test": "node test/crypto.test.mjs && node test/container.test.mjs && node test/journal.test.mjs && node --test test/save-writer.test.mjs test/renderer-session.test.mjs test/main-process.test.mjs test/vault-header.test.mjs test/thumbnail-queue.test.mjs test/vault-limits.test.mjs test/vault-store.test.mjs test/vault-in-place.test.mjs test/record-access.test.mjs test/integrity-client.test.mjs test/otp.test.mjs test/journal-lists.test.mjs test/viewer.test.mjs test/sky.test.mjs test/licensing.test.mjs",
-    "dist": "electron-builder --win portable"
+    "test": "node test/crypto.test.mjs && node test/container.test.mjs && node test/journal.test.mjs && node --test test/save-writer.test.mjs test/renderer-session.test.mjs test/main-process.test.mjs test/vault-header.test.mjs test/thumbnail-queue.test.mjs test/vault-limits.test.mjs test/vault-store.test.mjs test/vault-in-place.test.mjs test/record-access.test.mjs test/integrity-client.test.mjs test/otp.test.mjs test/journal-lists.test.mjs test/viewer.test.mjs test/sky.test.mjs test/licensing.test.mjs test/vault-safety.test.mjs",
+    "dist": "electron-builder --win portable",
+    "smoke": "node test/exe-smoke.mjs"
   },
   "build": {
     "appId": "com.pcvault.app",
@@ -42,6 +43,7 @@
       "vault-header.js",
       "vault-store.js",
       "vault-journal.js",
+      "vault-safety.js",
       "preload.js",
       "src/**/*",
       "!node_modules"
