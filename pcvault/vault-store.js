@@ -207,8 +207,10 @@ async function saveInPlace(entry, { header, writes, added, anchors, tailAt, size
 function createVaultStore() {
   let active = null;
   let tail = Promise.resolve();
+  let pending = 0;
   const enqueue = (operation) => {
-    const result = tail.then(operation);
+    pending++;
+    const result = tail.then(operation).finally(() => { pending--; });
     tail = result.catch(() => {});
     return result;
   };
@@ -230,6 +232,7 @@ function createVaultStore() {
     path: (token) => session(token).path,
     // Run between saves: an in-place save must never be copied half-written.
     exclusive: (operation) => enqueue(operation),
+    get busy() { return pending > 0; },
     read: (token, id, offset, length = CHUNK_BYTES) => enqueue(async () => {
       const entry = session(token);
       const record = entry.records.get(id);

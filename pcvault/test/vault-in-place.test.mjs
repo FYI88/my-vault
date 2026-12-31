@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { serializeVault, parseVault } from '../src/container.mjs';
 import { createVaultStore } from '../vault-store.js';
 
@@ -188,4 +190,55 @@ test('backups wait for a running save', () => fixture(async (f) => {
   const copy = path.join(f.dir, 'backup.cvault');
   await Promise.all([f.store.save(f.token, manifest, parts), f.store.exclusive(() => copyFile(f.file, copy))]);
   await expectVault(copy, manifest, items);
+}));
+
+test('the store reports work in progress until it has settled', () => fixture(async (f) => {
+  assert.equal(f.store.busy, false);
+  const save = f.store.save(f.token, { ...f.manifest, tamperIdx: 11 }, f.items.map(lazy));
+  assert.equal(f.store.busy, true);
+  await f.store.exclusive(() => {});
+  await save;
+  assert.equal(f.store.busy, false);
+}));
+
+// Issue #28: a real process, really killed, at an arbitrary moment.
+const SAVER = `
+  const { createVaultStore } = require(process.argv[1]);
+  (async () => {
+    const store = createVaultStore();
+    const index = await store.open(process.argv[2]);
+    let items = index.items;
+    for (let i = 1; ; i++) {
+      const size = 1024 * 1024 + i;
+      const metadata = { id: 'n' + i, kind: 'doc', photoLen: size };
+      items = [...items.filter((r) => !/^n[0-9]/.test(r.id)), metadata];
+      await store.save(index.token, { tamperIdx: i }, items.map((r) => r === metadata
+        ? { metadata, photo: new Uint8Array(size).fill(i) } : { metadata: r }));
+      process.stdout.write(i + '\\n');
+    }
+  })();`;
+test('killing the process mid-save never loses a confirmed save', { timeout: 60000 }, () => fixture(async (f) => {
+  const script = fileURLToPath(new URL('../vault-store.js', import.meta.url));
+  for (let round = 0; round < 8; round++) {
+    await writeFile(f.file, serializeVault(f.manifest, f.items));
+    const child = spawn(process.execPath, ['-e', SAVER, script, f.file], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let output = '';
+    const closed = new Promise((resolve) => child.once('close', resolve));
+    await new Promise((resolve) => child.stdout.on('data', (chunk) => {
+      output += chunk;
+      if (output.split('\n').length > 2) resolve();
+    }));
+    await new Promise((resolve) => setTimeout(resolve, round * 3));
+    child.kill('SIGKILL');
+    await closed;
+    const confirmed = Number(output.trim().split('\n').at(-1));
+    const store = createVaultStore();
+    const index = await store.open(f.file);
+    const saved = index.manifest.tamperIdx;
+    assert(saved === confirmed || saved === confirmed + 1, `confirmed ${confirmed}, found ${saved}`);
+    const last = parseVault(await readFile(f.file)).items.at(-1);
+    assert.equal(last.id, 'n' + saved);
+    assert(last.photo.every((byte) => byte === saved % 256));
+    for (const item of f.items) assert(Buffer.from(await store.read(index.token, item.id, 0)).equals(Buffer.from(item.photo)));
+  }
 }));

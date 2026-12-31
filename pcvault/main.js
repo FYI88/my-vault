@@ -92,6 +92,12 @@ function createWindow() {
     });
   }
 
+  // Closing mid-save would undo that save at the next open, so let it finish.
+  win.on('close', (event) => {
+    if (!vaultStore.busy) return;
+    event.preventDefault();
+    vaultStore.exclusive(() => {}).then(() => { if (win) win.close(); });
+  });
   win.on('closed', () => { win = null; });
   // No popups, no embedded untrusted pages — web links open in the OS browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
