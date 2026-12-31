@@ -26,9 +26,9 @@ One encrypted file holds everything — photos, videos, documents, PDFs, encrypt
 
 V2 opens vaults by index instead of loading the whole file into the renderer, streams saves in order, cancels stale viewer/decryption/thumbnail work on lock, keeps file-only viewer navigation, makes imported filenames immediately searchable, releases viewer media on close, and shares a two-job thumbnail budget. Electron also clears copied secrets on expiry/lock/normal quit, persists background settings, verifies sampled records in a short-lived worker, and skips automatic video previews above 32 MiB.
 
-Run `npm test` for **113 automated tests**, then `npm start` to try the desktop app. Fully quit an older instance before restarting. Real-vault unlock is still unverified; synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory.
+Run `npm test` for **139 automated tests**, then `npm start` to try the desktop app. Fully quit an older instance before restarting. Real-vault unlock is still unverified; synthetic 1.7 GiB runs reach the password screen in under a second at roughly 72-80 MiB renderer memory.
 
-Saves and tamper-cursor updates still rewrite the whole file on disk through a temporary copy, so keep free temp space. Older bridges and Tauri still buffer the whole vault; Electron's whole-file reader caps at 2 GiB, and Tauri's base64 bridge is more limited. The import guard stays at 1.9 GiB. Full playback or export of one large record still decrypts it in memory. Indexed-store, integrity-worker, and clipboard handlers are Electron-only; Tauri keeps the full-save fallback.
+In Electron, everyday saves (unlock cursor, journal, secrets, imports, small deletions) change only the affected bytes of vaults over 1 MiB, protected by a temporary `<vault>-journal` file that undoes an interrupted save at the next open. Keep that file with the vault if you find one. Reordering files and deleting large ones still rewrite the whole file through a temporary copy, so keep free space for it. Older bridges and Tauri still buffer the whole vault; Electron's whole-file reader caps at 2 GiB, and Tauri's base64 bridge is more limited. The import guard is 20 GiB for indexed sessions and 1.9 GiB for whole-file bridges; vaults over 2 GiB cannot be opened by older whole-file versions. Full playback or export of one large record still decrypts it in memory. Indexed-store, integrity-worker, and clipboard handlers are Electron-only; Tauri keeps the full-save fallback.
 
 See the [root README](../README.md#v2-reliability--performance-updates) for validation details and limitations.
 
@@ -119,7 +119,7 @@ npx tauri build
 ### 5. Test Suite Verification
 ```bash
 npm test
-# → 113 tests: 41 crypto/container/journal + 72 node checks
+# → 139 tests: 41 crypto/container/journal + 98 node checks
 ```
 
 ---
