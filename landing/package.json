@@ -6,7 +6,6 @@
   },
   "dependencies": {
     "esbuild": "^0.28.2",
-    "playwright": "^1.59.1",
-    "three": "^0.187.0"
+    "playwright": "^1.59.1"
   }
 }
