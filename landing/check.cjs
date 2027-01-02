@@ -75,6 +75,13 @@ const assert=require('node:assert/strict');
     }
     assert.ok(seenFrames.every(n=>n>5000)&&new Set(seenFrames).size===3,'story frames: '+seenFrames);
 
+    const screenshots=page.locator('#windows img');
+    assert.equal(await screenshots.count(),3);
+    for (const screenshot of await screenshots.all()) {
+      await screenshot.scrollIntoViewIfNeeded();
+      await page.waitForFunction(img=>img.complete&&img.naturalWidth>0,await screenshot.elementHandle());
+    }
+
     // Photo wall: built on approach, and the page still scrolls over it.
     await page.locator('#wall').scrollIntoViewIfNeeded();
     await page.locator('#photos canvas').waitFor();

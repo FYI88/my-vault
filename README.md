@@ -10,27 +10,30 @@ Vault stores your content in one local `.cvault` file and runs without an accoun
 
 <br/>
 
-![Status](https://img.shields.io/badge/Status-Open%20Source-107c41?style=for-the-badge)
+[![Windows release](https://img.shields.io/github/v/release/FYI88/my-vault?style=for-the-badge&color=242424)](https://github.com/FYI88/my-vault/releases/latest)
 ![Offline](https://img.shields.io/badge/Offline-No%20network-107c41?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078d4?style=for-the-badge&logo=windows&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-43.0-47848f?style=for-the-badge&logo=electron&logoColor=white)
 ![Security](https://img.shields.io/badge/Security-AES--256--GCM-107c41?style=for-the-badge&logo=shield&logoColor=white)
 ![Tests](https://github.com/FYI88/my-vault/actions/workflows/test.yml/badge.svg?branch=master&style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-1f6feb?style=for-the-badge)
+[![License](https://img.shields.io/badge/License-MIT-1f6feb?style=for-the-badge)](LICENSE)
 
 </div>
 
 ---
 
-## App Preview
+## Windows App Showcase
 
-The gallery, journal, and secrets screens below show sample data from the interactive demo.
+These screenshots show the released Windows app (v0.3.2) with a fictional sample vault. [Try the interactive browser demo](https://my-vault-two-brown.vercel.app/#sample).
 
-![Vault photo gallery with sample photos](docs/images/gallery.png)
+![Vault desktop library showing photos and documents](docs/images/desktop-library.jpg)
+
+**File library.** Browse and search your photos, videos, and documents from the same vault.
 
 | Journal | Secrets |
 | --- | --- |
-| ![Sample journal with a calendar and to-do list](docs/images/journal.png) | ![Sample secrets list and login details](docs/images/secrets.png) |
+| ![Vault desktop journal with a calendar and entry](docs/images/desktop-journal.jpg) | ![Vault desktop secrets list and masked login details](docs/images/desktop-secrets.jpg) |
+| Write entries and revisit them by day, tag, or search. | Keep logins, notes, and two-factor codes in the vault. |
 
 ## Who Is This For
 
@@ -306,6 +309,8 @@ Vault is open source under the MIT license. Contributions are welcome.
 This project is released under the **MIT License**. You may use, modify,
 distribute, and sell copies of the software, provided the copyright notice and
 license text are included. The license includes a warranty disclaimer and a limitation of liability.
+
+The separate [brand policy](BRAND.md) explains how to refer to Vault and distinguish independent builds from official releases.
 
 See [LICENSE](LICENSE) for the full terms, [DISCLAIMER](DISCLAIMER.md) for the limits
 in plain words, and [PRIVACY](PRIVACY.md) for what the app stores. Third-party components and assets are
