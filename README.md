@@ -2,19 +2,17 @@
 
 # Vault
 
-**Offline zero-knowledge encrypted vault for photos, videos, documents, journal entries, and secrets.**
+**An offline encrypted vault for photos, videos, documents, journal entries, and secrets.**
 
-**Windows desktop app (Electron + Tauri), built for private local-first storage.**
+Vault stores your content in one local `.cvault` file and runs without an account or a cloud service. The portable app supports Windows 10 and 11.
 
-One encrypted file holds everything — photos, videos, documents, PDFs, encrypted journals, and secrets.  
-*Nothing ever leaves your PC. No cloud. No network. Just you and your vault.*
+[Website and interactive demo](https://my-vault-two-brown.vercel.app/) · [Download for Windows](https://github.com/FYI88/my-vault/releases/latest) · [Changelog](CHANGELOG.md)
 
 <br/>
 
 ![Status](https://img.shields.io/badge/Status-Open%20Source-107c41?style=for-the-badge)
 ![Offline](https://img.shields.io/badge/Offline-No%20network-107c41?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078d4?style=for-the-badge&logo=windows&logoColor=white)
-![Tauri](https://img.shields.io/badge/Tauri-v2%20(Rust)-24c8db?style=for-the-badge&logo=tauri&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-43.0-47848f?style=for-the-badge&logo=electron&logoColor=white)
 ![Security](https://img.shields.io/badge/Security-AES--256--GCM-107c41?style=for-the-badge&logo=shield&logoColor=white)
 ![Tests](https://github.com/FYI88/my-vault/actions/workflows/test.yml/badge.svg?branch=master&style=for-the-badge)
@@ -26,7 +24,13 @@ One encrypted file holds everything — photos, videos, documents, PDFs, encrypt
 
 ## App Preview
 
-![Vault lock screen](docs/images/lock-screen.png)
+The gallery, journal, and secrets screens below show sample data from the interactive demo.
+
+![Vault photo gallery with sample photos](docs/images/gallery.png)
+
+| Journal | Secrets |
+| --- | --- |
+| ![Sample journal with a calendar and to-do list](docs/images/journal.png) | ![Sample secrets list and login details](docs/images/secrets.png) |
 
 ## Who Is This For
 
@@ -56,6 +60,15 @@ No installer and no Node.js needed. Use the portable app:
 3. Run `vault-portable.exe`.
 
 Before you rely on the vault, read [how to back it up](docs/BACKUP.md).
+
+## What's New in v0.3.2
+
+- **Verify a backup** in Settings using that copy's passphrase or recovery words. Vault checks every item without modifying the backup.
+- **Import with clearer feedback.** Large imports show their disk-space requirements up front. The results list failed files and why they were skipped or could not be saved.
+- **Spot interrupted saves.** Vault warns when it finds a leftover save next to your vault.
+- **Check for updates** from Settings. The button opens GitHub in your browser and the desktop app stays offline.
+
+This release also adds an automated smoke test for the portable Windows executable. See the full [changelog](CHANGELOG.md).
 
 ## Build from Source (developers)
 
@@ -90,9 +103,9 @@ npm ci && npm start
 ## Key Features (TL;DR)
 
 - Zero-knowledge vault: single encrypted container for media, journals, and secrets.
-- Local-first desktop app: Electron + optional lightweight Tauri build.
+- Local-first desktop app: portable Electron build, with a Tauri shell available in source.
 - Strong crypto defaults: PBKDF2 (600k), AES-256-GCM, BIP-39 recovery.
-- UX features: media viewer, masonry grid, encrypted journal, secrets vault, Phantom 3D gallery.
+- UX features: media viewer, photo grid, encrypted journal, secrets vault, and Phantom 3D gallery.
 - Keyboard-first: full shortcut map (`Ctrl+?`), tab cycling, `Esc` back-stack.
 - Honest extras: delete-originals after verified import, motion toggle, screenshot shield.
 
@@ -100,8 +113,8 @@ npm ci && npm start
 
 ## Planned Features
 
-- Optional **Windows Hello quick unlock (session-only)** with configurable window
-  (`10 / 20 / 30 min`) after one root passphrase unlock.
+- A movable, resizable quick-access panel for Windows.
+- Opt-in Windows Hello quick unlock after a passphrase unlock in the current app session.
 
 See `FUTURE_USES.md` for the roadmap note and security model.
 
@@ -121,7 +134,7 @@ See `FUTURE_USES.md` for the roadmap note and security model.
 | **Phantom Gallery** | An endless photo dome drawn in one WebGL2 call. Drag to turn, hold to step back, or use the arrow keys. Press `G` to toggle. |
 | **In-App Document Engine** | Native offline **pdf.js** rendering with page controls and zoom + rich in-app plaintext editor for `.txt`, `.md`, `.json`, `.csv`, `.js`, `.css`, and `.html`. |
 | **Zero-Knowledge Security** | PBKDF2 (600,000 iterations), WebCrypto non-extractable AES-256-GCM keys, BIP-39 12-word recovery seeds, cryptographic single-item deletion, EXIF metadata stripping, tamper detection, and zero network calls. |
-| **Dual Desktop Shells** | Native support for both **Electron 43** (portable EXE) and **Tauri v2** (Rust backend with 5.4 MB EXE & 29 MB RAM footprint). |
+| **Desktop Shells** | The Windows download uses Electron 43. A Tauri v2 shell is available in source. |
 | **Masonry Grid & Search** | Responsive column layout (2–5 columns), drag-and-drop file import, drag reordering, and instant zero-disk filename search. |
 | **Auto-Lock & Hardening** | Inactivity auto-lock (1 / 5 / 15 min), manual lock shortcut, background lock on minimize/close, and sample tamper checks on unlock. |
 ---
@@ -211,6 +224,10 @@ npm test
 npm run dist && npm run smoke
 ```
 
+### Landing page
+
+From `landing/`, run `npm ci`, `npm run build:site`, and `npm test`. The generated `landing/dist/` folder is the static site deployed to Vercel and includes the interactive demo's assets.
+
 ---
 
 ## Repository Structure
@@ -256,9 +273,9 @@ pcvault/
 
 ---
 
-## Security Audit Report
+## Internal Security Review
 
-All 10 security audit findings from August 2026 are **fully resolved**:
+This table records the August 2026 internal review. Vault has had no independent security audit. The [privacy policy](PRIVACY.md) lists the metadata visible in a locked vault.
 
 | Audit Reference | Vulnerability Assessment | Status | Resolution Detail |
 |-----------------|--------------------------|--------|-------------------|
@@ -269,7 +286,7 @@ All 10 security audit findings from August 2026 are **fully resolved**:
 | **SEC-005** | Media EXIF retention | Accepted | Photos EXIF-stripped via canvas; raw videos kept intact. |
 | **SEC-006** | Large file import guard | Resolved | Skips files > 2 GB to prevent memory exhaustion. |
 | **SEC-007** | Memory cleanup | Resolved | Plaintext buffers zeroed immediately after tamper check. |
-| **SEC-008** | Atomic rename cleanup | Resolved | Orphaned `.tmp-*` files auto-purged on failure. |
+| **SEC-008** | Interrupted saves | Addressed | v0.3.2 detects leftover `.tmp-*` saves and alerts the user. |
 | **SEC-009** | Dev server security headers | Resolved | Added strict security headers to local dev server. |
 | **SEC-010** | Record count validation | Resolved | Enforced record upper-bound limits on vault parsing. |
 
@@ -288,7 +305,7 @@ Vault is open source under the MIT license. Contributions are welcome.
 
 This project is released under the **MIT License**. You may use, modify,
 distribute, and sell copies of the software, provided the copyright notice and
-license text are included.
+license text are included. The license includes a warranty disclaimer and a limitation of liability.
 
 See [LICENSE](LICENSE) for the full terms, [DISCLAIMER](DISCLAIMER.md) for the limits
 in plain words, and [PRIVACY](PRIVACY.md) for what the app stores. Third-party components and assets are

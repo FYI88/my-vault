@@ -2,6 +2,7 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
+    "build:site": "npm run build && node package-site.cjs",
     "test": "node check.cjs"
   },
   "dependencies": {
