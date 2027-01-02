@@ -10,7 +10,9 @@ const assert=require('node:assert/strict');
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,300))});
-    await page.goto(pathToFileURL(path.resolve(__dirname,'index.html')).href);
+    const landingUrl=process.env.VAULT_LANDING_TEST_URL || pathToFileURL(path.resolve(__dirname,'index.html')).href;
+    const navigation={waitUntil:'domcontentloaded',timeout:45_000};
+    await page.goto(landingUrl,navigation);
     const app=page.frameLocator('iframe');
     const shot=name=>page.screenshot({path:path.join(__dirname,'../.preview/'+name+'.png')});
     const pressed=()=>page.textContent('[data-tab][aria-pressed=true]');
@@ -45,7 +47,7 @@ const assert=require('node:assert/strict');
     await app.locator('html.dark').waitFor();
     assert.equal(await look(),'rgb(12, 12, 12)');
     assert.ok(lightInk<110&&await ink()>150,'ASCII ink must flip: '+lightInk+' to '+await ink());
-    await page.reload();
+    await page.reload(navigation);
     await app.locator('.vault-photo-cell').first().waitFor();
     assert.equal(await look(),'rgb(12, 12, 12)');
     await app.locator('html.dark').waitFor();
@@ -72,6 +74,13 @@ const assert=require('node:assert/strict');
       seenFrames.push(await drawn('seal'));
     }
     assert.ok(seenFrames.every(n=>n>5000)&&new Set(seenFrames).size===3,'story frames: '+seenFrames);
+
+    const screenshots=page.locator('#windows img');
+    assert.equal(await screenshots.count(),3);
+    for (const screenshot of await screenshots.all()) {
+      await screenshot.scrollIntoViewIfNeeded();
+      await page.waitForFunction(img=>img.complete&&img.naturalWidth>0,await screenshot.elementHandle());
+    }
 
     // Photo wall: built on approach, and the page still scrolls over it.
     await page.locator('#wall').scrollIntoViewIfNeeded();
@@ -154,7 +163,7 @@ const assert=require('node:assert/strict');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'overflow at '+width);
     }
     await page.setViewportSize({width:390,height:844});
-    await page.reload();
+    await page.reload(navigation);
     await app.locator('.vault-photo-cell').first().waitFor();
     await page.waitForTimeout(800);
     await shot('mobile');
